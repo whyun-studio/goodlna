@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>GooDLNA — Cast from your phone to your PC, share your PC's videos with your TV</title>
+<meta name="description" content="GooDLNA turns your Windows PC into a cast receiver and media library: cast videos from your phone and play them in mpv, and watch your PC's movies on your TV. Free, open source, no data collection.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="zh-CN" href="https://whyun-studio.github.io/goodlna/">
+<link rel="alternate" hreflang="en" href="https://whyun-studio.github.io/goodlna/en/">
+<link rel="stylesheet" href="../assets/site.css">
+<meta property="og:title" content="GooDLNA">
+<meta property="og:description" content="Cast from your phone to your PC, and share your PC's videos with your TV.">
+<meta property="og:image" content="https://whyun-studio.github.io/goodlna/assets/screenshots/en/01-status.png">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="../assets/icon.svg" alt="" width="30" height="30">GooDLNA</a>
+    <nav class="site-nav" aria-label="Page">
+      <a class="optional" href="#features">Features</a>
+      <a class="optional" href="#faq">FAQ</a>
+      <a href="#download">Download</a>
+      <a class="lang" href="../" hreflang="zh-CN" lang="zh-CN">中文</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Finally, cast your phone's videos to your PC</h1>
+        <p class="lead">GooDLNA turns your Windows PC into a cast receiver and media library for your home. Tap “Cast” on your phone and the video plays full screen on your PC; your PC's movies play right on your TV.</p>
+        <div class="cta">
+          <a class="btn primary" href="https://apps.microsoft.com/detail/9PB983DTCKQV">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z"/></svg>
+            Get it from Microsoft Store
+          </a>
+          <a class="btn" href="https://github.com/whyun-studio/goodlna/releases/latest">Portable download</a>
+        </div>
+        <p class="note">Free · Open source · No data collection · Windows 10/11</p>
+      </div>
+      <img class="shot" src="../assets/screenshots/en/01-status.png" alt="GooDLNA settings page: status and media library sharing" width="2200" height="1240" fetchpriority="high">
+    </div>
+  </section>
+
+  <section class="block" id="features" aria-labelledby="h-two">
+    <div class="wrap">
+      <h2 id="h-two">Works as a receiver, and as a sender</h2>
+      <p class="sub">It just works on your local network: no account, no TV app to install. Here is where the video goes in each case.</p>
+      <div class="flows">
+        <figure class="flow">
+          <svg viewBox="0 0 520 300" role="img" aria-labelledby="fc-t"><title id="fc-t">As a receiver: cast from the phone, play on the PC</title>
+<defs>
+  <marker id="fc-ma" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-data" d="M2 1.5 L10 6 L2 10.5"/></marker>
+  <marker id="fc-mc" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-ctl" d="M2 1.5 L10 6 L2 10.5"/></marker>
+  <filter id="fc-rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+</defs>
+<g filter="url(#fc-rough)">
+  <path class="sk sk-fill" d="M222 82 H308 A20 20 0 0 0 310 42 A28 28 0 0 0 258 32 A22 22 0 0 0 220 50 A16 16 0 0 0 222 82 Z"/>
+  <rect class="sk sk-fill" x="52" y="132" width="72" height="122" rx="12"/>
+  <path class="sk" d="M78 143 h20 M80 182 L102 194 L80 206 Z"/>
+  <rect class="sk sk-fill" x="330" y="138" width="150" height="96" rx="10"/>
+  <path class="sk" d="M394 168 L420 186 L394 204 Z M385 234 L375 254 M425 234 L435 254 M364 256 H446"/>
+  <path class="sk-ctl" marker-end="url(#fc-mc)" d="M132 202 C 200 232, 262 232, 322 204"/>
+  <path class="sk-data" marker-end="url(#fc-ma)" d="M318 62 C 384 62, 405 92, 405 128"/>
+</g>
+<text x="265" y="65" text-anchor="middle" class="s">Video site</text>
+<text x="246" y="116" text-anchor="middle" class="a">② The PC fetches the stream</text>
+<text x="228" y="254" text-anchor="middle" class="s">① Phone sends the link</text>
+<text x="88" y="282" text-anchor="middle">Phone</text>
+<text x="405" y="282" text-anchor="middle">PC · GooDLNA + mpv</text>
+</svg>
+          <figcaption><strong>As a receiver</strong>: the phone only sends the link and acts as a remote; the PC downloads the video from the site and plays it in mpv. Videos from the phone’s gallery are sent by the phone itself.</figcaption>
+        </figure>
+        <figure class="flow">
+          <svg viewBox="0 0 520 290" role="img" aria-labelledby="fs-t"><title id="fs-t">As a sender: the TV plays videos from the PC</title>
+<defs>
+  <marker id="fs-ma" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-data" d="M2 1.5 L10 6 L2 10.5"/></marker>
+  <marker id="fs-mc" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-ctl" d="M2 1.5 L10 6 L2 10.5"/></marker>
+  <filter id="fs-rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+</defs>
+<g filter="url(#fs-rough)">
+  <rect class="sk sk-fill" x="40" y="80" width="150" height="100" rx="10"/>
+  <path class="sk" d="M95 180 L85 204 M135 180 L145 204 M72 206 H158"/>
+  <path class="sk" d="M58 103 h13 l5 5 h22 v26 h-40 z M118 103 h13 l5 5 h22 v26 h-40 z"/>
+  <path class="sk" d="M62 158 H168"/>
+  <rect class="sk sk-fill" x="330" y="70" width="160" height="110" rx="8"/>
+  <path class="sk" d="M400 108 L426 125 L400 142 Z M372 180 L362 202 M448 180 L458 202"/>
+  <path class="sk-ctl" marker-end="url(#fs-mc)" d="M322 92 C 280 56, 244 56, 200 92"/>
+  <path class="sk-data" marker-end="url(#fs-ma)" d="M200 162 C 240 196, 282 196, 320 162"/>
+</g>
+<text x="262" y="46" text-anchor="middle" class="s">① The TV browses, picks a video</text>
+<text x="262" y="214" text-anchor="middle" class="a">② Video streams from the PC</text>
+<text x="115" y="244" text-anchor="middle">PC · GooDLNA</text>
+<text x="115" y="264" text-anchor="middle" class="s">Folders you share</text>
+<text x="410" y="244" text-anchor="middle">TV / TV box</text>
+<text x="410" y="264" text-anchor="middle" class="s">or players like VLC, Kodi</text>
+</svg>
+          <figcaption><strong>As a sender</strong>: TVs and TV boxes browse your PC and play straight from it. No copying, no transcoding.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="h-steps">
+    <div class="wrap">
+      <h2 id="h-steps">Start casting in just three steps</h2>
+      <p class="sub">The settings page opens on first run, and the cast receiver is on by default.</p>
+      <ol class="steps">
+        <li><strong>Install and launch</strong><span>Install from Microsoft Store. The GooDLNA icon appears in the notification area.</span></li>
+        <li><strong>Join the same network</strong><span>Connect your phone, TV and PC to the same Wi-Fi or LAN, and set it to “Private” in Windows.</span></li>
+        <li><strong>Tap “Cast”</strong><span>Tap the cast button in a video app on your phone and choose “GooDLNA Cast (PC name)”.</span></li>
+      </ol>
+    </div>
+  </section>
+
+
+
+  <section class="block" id="faq" aria-labelledby="h-faq">
+    <div class="wrap">
+      <h2 id="h-faq">FAQ</h2>
+      <div class="faq">
+        <details>
+          <summary>Which phone apps can cast to it?</summary>
+          <p>Most video apps and galleries that support DLNA/UPnP casting: tap the “Cast” or “TV” button and pick GooDLNA from the device list. Some apps only cast to their own TV apps or use private protocols, and some paid content blocks casting — that depends on the app.</p>
+        </details>
+        <details>
+          <summary>Does it work with iPhone? Can it mirror my whole screen?</summary>
+          <p>No. iPhones use AirPlay, and screen mirroring uses Miracast; neither is DLNA. For screen mirroring, try Windows' built-in “Projecting to this PC”.</p>
+        </details>
+        <details>
+          <summary>My phone or TV can't find the PC. What now?</summary>
+          <p>Make sure they are on the same local network as the PC, and that the network is set to “Private” in Windows. If a proxy with TUN mode is running, turn it off and try again. The settings page has more troubleshooting steps under “TV or phone can't find this PC?”.</p>
+        </details>
+        <details>
+          <summary>Does it cost anything? Does it collect my data?</summary>
+          <p>GooDLNA is open source. It needs no account, contains no ads or analytics, and sends nothing to us or third parties. See the <a href="https://github.com/whyun-studio/goodlna/blob/main/docs/privacy.en.md">privacy policy</a>.</p>
+        </details>
+        <details>
+          <summary>What's the difference between the Store and portable versions?</summary>
+          <p>Same features. The Store version includes the mpv player and updates automatically, so casting works right after install. The portable version is a zip you unpack and run; you need to get mpv yourself (put it next to goodlna.exe).</p>
+        </details>
+        <details>
+          <summary>What are the system requirements?</summary>
+          <p>Windows 10 (1809 or later) or Windows 11, 64-bit.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt download" id="download" aria-labelledby="h-download">
+    <div class="wrap">
+      <h2 id="h-download">Download GooDLNA</h2>
+      <p class="sub">We recommend Microsoft Store: built-in player and automatic updates.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://apps.microsoft.com/detail/9PB983DTCKQV">Get it from Microsoft Store</a>
+        <a class="btn" href="https://github.com/whyun-studio/goodlna/releases/latest">Portable (zip)</a>
+        <a class="btn" href="https://github.com/whyun-studio/goodlna">Source on GitHub</a>
+      </div>
+      <p class="small">The portable version needs <a href="https://mpv.io/installation/">mpv</a> for casting.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>© 2026 whyun · Open source under Apache-2.0 · “DLNA” is a trademark of the Digital Living Network Alliance; GooDLNA is not DLNA certified.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/whyun-studio/goodlna/blob/main/docs/privacy.en.md">Privacy</a>
+      <a href="https://github.com/whyun-studio/goodlna/issues">Feedback</a>
+      <a href="https://github.com/whyun-studio/goodlna">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
