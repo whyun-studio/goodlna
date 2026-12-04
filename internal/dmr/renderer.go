@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/whyun-studio/goodlna/internal/player"
 	"github.com/whyun-studio/goodlna/internal/upnp"
@@ -142,6 +143,25 @@ func (r *Renderer) watch() {
 		r.notifyLocked()
 		r.mu.Unlock()
 	}
+}
+
+// Shutdown tells control points that playback has stopped, before the
+// renderer goes away (quit, or a restart after a settings change). Without it
+// a phone keeps showing "casting" for a renderer that no longer exists.
+func (r *Renderer) Shutdown(timeout time.Duration) {
+	r.mu.Lock()
+	active := r.state != stateNoMedia && r.state != stateStopped
+	if active {
+		r.setState(stateStopped)
+		r.lastAVT = r.avtLastChange()
+	}
+	avt := r.lastAVT
+	r.mu.Unlock()
+	if !active {
+		return
+	}
+	r.log.Info("投屏接收停止，通知手机播放已结束", "subscribers", r.avtEvents.Count())
+	r.avtEvents.NotifyAndWait([]upnp.KV{{K: "LastChange", V: avt}}, timeout)
 }
 
 func (r *Renderer) setState(s string) {

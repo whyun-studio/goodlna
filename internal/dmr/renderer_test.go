@@ -286,7 +286,7 @@ func TestDescriptionsAreXML(t *testing.T) {
 // TestLastChangeEvents checks a subscribed phone hears state changes, with
 // the LastChange document escaped once inside the NOTIFY body.
 func TestLastChangeEvents(t *testing.T) {
-	ts, fp, _ := setup(t)
+	ts, fp, r := setup(t)
 	bodies := make(chan string, 20)
 	cb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -343,6 +343,18 @@ func TestLastChangeEvents(t *testing.T) {
 	fp.events <- player.Event{Kind: player.EventLoaded}
 	if lc := next(); !strings.Contains(lc, `val="PLAYING"`) || !strings.Contains(lc, `<CurrentTrackDuration val="0:02:05"/>`) {
 		t.Fatalf("after loaded: %s", lc)
+	}
+
+	// Shutdown (quit / settings restart) must deliver STOPPED before it
+	// returns, or the phone keeps showing "casting".
+	r.Shutdown(2 * time.Second)
+	select {
+	case b := <-bodies:
+		if !strings.Contains(b, "STOPPED") {
+			t.Fatalf("after Shutdown: %s", b)
+		}
+	default:
+		t.Fatal("Shutdown returned before the STOPPED event was delivered")
 	}
 }
 

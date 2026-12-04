@@ -111,8 +111,35 @@ func (s *Subscriptions) writeAccepted(w http.ResponseWriter, sid string, timeout
 
 // Notify sends props to every live subscriber (asynchronously).
 func (s *Subscriptions) Notify(props []KV) {
+	for _, sub := range s.live() {
+		go s.send(sub, props)
+	}
+}
+
+// NotifyAndWait is Notify, but waits up to timeout for the deliveries. Used
+// on shutdown, where async sends would be cut off by the exit.
+func (s *Subscriptions) NotifyAndWait(props []KV, timeout time.Duration) {
+	var wg sync.WaitGroup
+	for _, sub := range s.live() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.send(sub, props)
+		}()
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
+}
+
+// live drops expired subscriptions and returns the rest.
+func (s *Subscriptions) live() []*subscriber {
 	now := time.Now()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	var live []*subscriber
 	for sid, sub := range s.subs {
 		if now.After(sub.expires) {
@@ -121,10 +148,7 @@ func (s *Subscriptions) Notify(props []KV) {
 		}
 		live = append(live, sub)
 	}
-	s.mu.Unlock()
-	for _, sub := range live {
-		go s.send(sub, props)
-	}
+	return live
 }
 
 // Count returns the number of live subscriptions (for tests and logs).

@@ -82,6 +82,8 @@ type instance struct {
 	ssdp    *ssdp.Server
 	mpvStop chan struct{}
 	mpvDone chan struct{}
+
+	renderer *dmr.Renderer
 }
 
 func New(opt Options) *Service { return &Service{opt: opt} }
@@ -121,6 +123,11 @@ func (s *Service) stopLocked() {
 		return
 	}
 	s.run = nil
+	if r.renderer != nil {
+		// Before byebye and before mpv is closed: phones that subscribed get
+		// STOPPED instead of being left on "casting".
+		r.renderer.Shutdown(2 * time.Second)
+	}
 	r.cancel()
 	if r.ssdp != nil {
 		r.ssdp.Close()
@@ -226,7 +233,8 @@ func (s *Service) startLocked(cfg config.Config) error {
 		go func() { mpv.Run(run.mpvStop); close(run.mpvDone) }()
 
 		rdev := &dmr.Device{UUID: st.RendererUUID, FriendlyName: cfg.Renderer.Name, Version: s.opt.Version}
-		dmr.New(rdev, mpv, log).Register(mux)
+		run.renderer = dmr.New(rdev, mpv, log)
+		run.renderer.Register(mux)
 		devices = append(devices, ssdp.Device{UUID: st.RendererUUID, DeviceType: dmr.DeviceType, ServiceTypes: dmr.ServiceTypes, DescPath: dmr.DescPath})
 		status.Renderer = &DeviceInfo{Name: cfg.Renderer.Name, UUID: st.RendererUUID, MPV: path}
 		log.Info("投屏接收已开启", "name", cfg.Renderer.Name, "mpv", path)
