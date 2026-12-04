@@ -1,4 +1,4 @@
-// genicons draws the goodlna icon (pink rounded square, white screen with a play button) with plain
+// genicons draws the goodlna icon (pink rounded square, white smiling screen) with plain
 // geometry, so it looks the same everywhere, and writes:
 //
 //	assets/icon.ico                 tray + exe icon (PNG-compressed entries)
@@ -26,20 +26,40 @@ var (
 )
 
 // sample reports the colour at (x, y) in the 64x64 design grid, matching
-// assets/icon.svg: a white screen outline with a stand and a play triangle.
+// assets/icon.svg: a white screen with a smiling face, on a small stand.
 func sample(x, y float64) (color.NRGBA, bool) {
 	if !inRoundRect(x, y, 0, 0, 64, 64, 14) {
 		return color.NRGBA{}, false
 	}
-	screen := inRoundRect(x, y, 12, 15, 40, 28, 5) && !inRoundRect(x, y, 16, 19, 32, 20, 1)
-	neck := x >= 30 && x <= 34 && y >= 43 && y <= 48
-	base := inRoundRect(x, y, 22, 47, 20, 4, 2)
-	// play triangle (28,23) (28,35) (38,29)
-	play := x >= 28 && math.Abs(y-29) <= 6*(38-x)/10
-	if screen || neck || base || play {
+	if inRoundRect(x, y, 10, 13, 44, 31, 8) {
+		eye := math.Hypot(x-24.5, y-25.5) <= 3.2 || math.Hypot(x-39.5, y-25.5) <= 3.2
+		if eye || onSmile(x, y) {
+			return pink, true
+		}
+		return white, true
+	}
+	if inRoundRect(x, y, 25, 47, 14, 4.5, 2.25) {
 		return white, true
 	}
 	return pink, true
+}
+
+// onSmile: the quadratic curve M23.5 32.5 Q32 39.5 40.5 32.5 stroked 3.6
+// wide with round caps.
+func onSmile(x, y float64) bool {
+	if x < 21 || x > 43 || y < 30 || y > 38.5 {
+		return false
+	}
+	const half = 1.8
+	for i := 0; i <= 64; i++ {
+		t := float64(i) / 64
+		bx := (1-t)*(1-t)*23.5 + 2*(1-t)*t*32 + t*t*40.5
+		by := (1-t)*(1-t)*32.5 + 2*(1-t)*t*39.5 + t*t*32.5
+		if math.Hypot(x-bx, y-by) <= half {
+			return true
+		}
+	}
+	return false
 }
 
 func inRoundRect(x, y, x0, y0, w, h, rad float64) bool {
