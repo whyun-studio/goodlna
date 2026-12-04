@@ -40,10 +40,10 @@ type Renderer struct {
 
 // Default returns the built-in defaults.
 func Default() Config {
-	name, rname := "goodlna", "goodlna 投屏"
+	name, rname := "GooDLNA", "GooDLNA 投屏"
 	if h, err := os.Hostname(); err == nil && h != "" {
-		name = "goodlna (" + h + ")"
-		rname = "goodlna 投屏 (" + h + ")"
+		name = "GooDLNA (" + h + ")"
+		rname = "GooDLNA 投屏 (" + h + ")"
 	}
 	return Config{
 		MediaServer: true,
@@ -75,7 +75,7 @@ func Load(path string) (cfg Config, found bool, err error) {
 // Save writes the configuration atomically.
 func Save(path string, cfg Config) error {
 	var b bytes.Buffer
-	b.WriteString("# goodlna 配置文件。可以在设置页里修改，也可以手动编辑。\n\n")
+	b.WriteString("# GooDLNA 配置文件。可以在设置页里修改，也可以手动编辑。\n\n")
 	if err := toml.NewEncoder(&b).Encode(cfg); err != nil {
 		return err
 	}

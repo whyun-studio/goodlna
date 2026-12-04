@@ -239,7 +239,7 @@ func (s *Service) startLocked(cfg config.Config) error {
 		status.Renderer = &DeviceInfo{Name: cfg.Renderer.Name, UUID: st.RendererUUID, MPV: path}
 		log.Info("投屏接收已开启", "name", cfg.Renderer.Name, "mpv", path)
 		if s.opt.ServiceSession {
-			msg := "goodlna 运行在 Windows 会话 0（SSH 登录、系统服务或“不管用户是否登录都运行”的计划任务），mpv 窗口不会出现在桌面上"
+			msg := "GooDLNA 运行在 Windows 会话 0（SSH 登录、系统服务或“不管用户是否登录都运行”的计划任务），mpv 窗口不会出现在桌面上"
 			log.Warn(msg)
 			status.Warnings = append(status.Warnings, msg)
 		}
@@ -288,7 +288,7 @@ func (s *Service) startLocked(cfg config.Config) error {
 	status.SelfCheck = "pending"
 	s.run = run
 	s.status = status
-	log.Info("goodlna 已启动", "version", s.opt.Version, "bootid", st.BootID, "port", cfg.Port)
+	log.Info("GooDLNA 已启动", "version", s.opt.Version, "bootid", st.BootID, "port", cfg.Port)
 	go s.selfCheck(ctx, run, ifaces, devices)
 	return nil
 }

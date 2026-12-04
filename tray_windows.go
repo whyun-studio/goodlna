@@ -58,7 +58,7 @@ func runTray(args []string) error {
 			return winui.OpenURL(url)
 		}
 		if !*autostart {
-			winui.MessageBox(appName, "goodlna 已经在运行了。点击任务栏通知区域的 goodlna 图标打开设置。", false)
+			winui.MessageBox("GooDLNA", "GooDLNA 已经在运行了。点击任务栏通知区域的 GooDLNA 图标打开设置。", false)
 		}
 		return nil
 	}
@@ -70,7 +70,7 @@ func runTray(args []string) error {
 		return fmt.Errorf("无法创建日志文件: %w", err)
 	}
 	defer closer.Close()
-	log.Info("goodlna 启动", "version", version, "config", cfgPath)
+	log.Info("GooDLNA 启动", "version", version, "config", cfgPath)
 
 	cfg, found, err := config.Load(cfgPath)
 	if err != nil {
@@ -97,7 +97,7 @@ func runTray(args []string) error {
 	t := &tray{ctl: ctl, platform: platform, log: log}
 	srv := settings.NewServer(settings.Options{
 		Controller: ctl, Logs: logs, Platform: platform, Version: version,
-		LogPath: logPath, OnQuit: systray.Quit, Log: log,
+		LogPath: logPath, OnQuit: quitTray, Log: log,
 	})
 	if err := srv.Listen(); err != nil {
 		return fmt.Errorf("无法启动设置页: %w", err)
@@ -115,8 +115,15 @@ func runTray(args []string) error {
 	return nil
 }
 
+// quitTray is the only way goodlna quits on purpose (menu or settings page);
+// any other WM_CLOSE to the tray window is ignored, see winui.GuardTrayWindow.
+func quitTray() {
+	winui.AllowQuit()
+	systray.Quit()
+}
+
 func fatalDialog(err error) {
-	winui.MessageBox("goodlna", "goodlna 无法启动：\n\n"+err.Error(), true)
+	winui.MessageBox("GooDLNA", "GooDLNA 无法启动：\n\n"+err.Error(), true)
 	os.Exit(1)
 }
 
@@ -136,13 +143,16 @@ func (t *tray) openSettings() {
 }
 
 func (t *tray) onReady() {
+	if err := winui.GuardTrayWindow(); err != nil {
+		t.log.Warn("无法保护托盘窗口，Alt+F4 可能会退出 GooDLNA", "err", err)
+	}
 	systray.SetIcon(winui.Icon)
-	systray.SetTooltip("goodlna")
+	systray.SetTooltip("GooDLNA")
 	// Left click opens the page; right click shows the menu. Callbacks run on
 	// the window thread, so hand off to a goroutine.
 	systray.SetOnTapped(func() { go t.openSettings() })
 
-	t.status = systray.AddMenuItem("goodlna", "")
+	t.status = systray.AddMenuItem("GooDLNA", "")
 	t.status.Disable()
 	open := systray.AddMenuItem("打开设置", "在浏览器中打开设置页")
 	systray.AddSeparator()
@@ -170,7 +180,7 @@ func (t *tray) onReady() {
 			case <-t.autostart.ClickedCh:
 				t.toggleAutostart()
 			case <-quit.ClickedCh:
-				systray.Quit()
+				quitTray()
 				return
 			}
 		}
@@ -230,11 +240,11 @@ func (t *tray) refresh() {
 	var line, tip string
 	switch {
 	case st.Error != "":
-		line, tip = "⚠ 出错了，点击图标查看", "goodlna：出错了"
+		line, tip = "⚠ 出错了，点击图标查看", "GooDLNA：出错了"
 	case !st.Running && len(st.Warnings) > 0:
-		line, tip = "⚠ 未运行，点击图标查看原因", "goodlna：未运行"
+		line, tip = "⚠ 未运行，点击图标查看原因", "GooDLNA：未运行"
 	case !st.Running:
-		line, tip = "未开启任何功能", "goodlna：未开启"
+		line, tip = "未开启任何功能", "GooDLNA：未开启"
 	default:
 		var parts []string
 		if st.Server != nil {
@@ -244,7 +254,7 @@ func (t *tray) refresh() {
 			parts = append(parts, "等待投屏")
 		}
 		line = "运行中：" + joinOr(parts)
-		tip = "goodlna：" + joinOr(parts)
+		tip = "GooDLNA：" + joinOr(parts)
 		if len(st.Warnings) > 0 {
 			line += "（有提醒）"
 		}

@@ -302,10 +302,10 @@ $("copy-firewall").addEventListener("click", async () => {
 $("clear-logs").addEventListener("click", () => { $("logs").textContent = ""; });
 
 $("quit").addEventListener("click", async () => {
-  if (!confirm("退出后，电视和手机将找不到这台电脑。确定退出 goodlna？")) return;
+  if (!confirm("退出后，电视和手机将找不到这台电脑。确定退出 GooDLNA？")) return;
   try { await api("POST", "/api/quit"); } catch { /* exiting */ }
   document.body.replaceChildren(Object.assign(document.createElement("p"), {
-    textContent: "goodlna 已退出，可以关闭这个页面。",
+    textContent: "GooDLNA 已退出，可以关闭这个页面。",
     className: "muted",
   }));
 });

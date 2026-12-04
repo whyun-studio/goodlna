@@ -38,9 +38,9 @@ func (d *Device) descXML() []byte {
   <device>
     <deviceType>%s</deviceType>
     <friendlyName>%s</friendlyName>
-    <manufacturer>goodlna</manufacturer>
-    <modelDescription>goodlna DLNA media server</modelDescription>
-    <modelName>goodlna</modelName>
+    <manufacturer>whyun</manufacturer>
+    <modelDescription>GooDLNA media server</modelDescription>
+    <modelName>GooDLNA</modelName>
     <modelNumber>%s</modelNumber>
     <serialNumber>%s</serialNumber>
     <UDN>uuid:%s</UDN>

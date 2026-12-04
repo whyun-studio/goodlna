@@ -167,8 +167,8 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 func (s *Server) denied(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>goodlna</title>`+
-		`<p style="font-family:system-ui;margin:3em;text-align:center">链接已失效。请右键点击任务栏通知区域的 goodlna 图标，选择“打开设置”。</p>`)
+	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>GooDLNA</title>`+
+		`<p style="font-family:system-ui;margin:3em;text-align:center">链接已失效。请右键点击任务栏通知区域的 GooDLNA 图标，选择“打开设置”。</p>`)
 }
 
 type apiFunc func(r *http.Request) (any, error)
