@@ -19,6 +19,7 @@ import (
 
 	"github.com/whyun-studio/goodlna/internal/app"
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 //go:embed web
@@ -156,7 +157,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	page := strings.Replace(string(body), "{{TOKEN}}", html.EscapeString(s.token), 1)
+	page := strings.NewReplacer("{{TOKEN}}", html.EscapeString(s.token), "{{LANG}}", i18n.Current().Tag()).Replace(string(body))
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
@@ -167,8 +168,8 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 func (s *Server) denied(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>GooDLNA</title>`+
-		`<p style="font-family:system-ui;margin:3em;text-align:center">链接已失效。请右键点击任务栏通知区域的 GooDLNA 图标，选择“打开设置”。</p>`)
+	fmt.Fprint(w, `<!doctype html><html lang="`+i18n.Current().Tag()+`"><meta charset="utf-8"><title>GooDLNA</title>`+
+		`<p style="font-family:system-ui;margin:3em;text-align:center">`+html.EscapeString(i18n.T("链接已失效。请右键点击任务栏通知区域的 GooDLNA 图标，选择“打开设置”。", "This link has expired. Right-click the GooDLNA icon in the notification area and choose “Open settings”."))+`</p>`)
 }
 
 type apiFunc func(r *http.Request) (any, error)
@@ -221,6 +222,7 @@ type configDTO struct {
 		Volume     int    `json:"volume"`
 		MPV        string `json:"mpv"`
 	} `json:"renderer"`
+	Language string `json:"language"` // "", "zh-CN" or "en"
 }
 
 func toDTO(c config.Config) configDTO {
@@ -232,6 +234,10 @@ func toDTO(c config.Config) configDTO {
 	}
 	d.Renderer.Enabled, d.Renderer.Name = c.Renderer.Enabled, c.Renderer.Name
 	d.Renderer.Fullscreen, d.Renderer.Volume, d.Renderer.MPV = c.Renderer.Fullscreen, c.Renderer.Volume, c.Renderer.MPV
+	d.Language = c.Language
+	if d.Language == "auto" {
+		d.Language = ""
+	}
 	return d
 }
 
@@ -241,13 +247,17 @@ func (d configDTO) apply(c *config.Config) error {
 	name := strings.TrimSpace(d.Name)
 	rname := strings.TrimSpace(d.Renderer.Name)
 	if name == "" {
-		return errors.New("媒体库名称不能为空")
+		return errors.New(i18n.T("媒体库名称不能为空", "The media library name cannot be empty"))
 	}
 	if rname == "" {
-		return errors.New("投屏名称不能为空")
+		return errors.New(i18n.T("投屏名称不能为空", "The cast receiver name cannot be empty"))
+	}
+	lang := strings.TrimSpace(d.Language)
+	if !i18n.Valid(lang) {
+		return i18n.E("不支持的语言: %q", "unsupported language: %q", lang)
 	}
 	if d.Port < 1024 || d.Port > 65535 {
-		return errors.New("端口需要在 1024–65535 之间")
+		return errors.New(i18n.T("端口需要在 1024–65535 之间", "The port must be between 1024 and 65535"))
 	}
 	seen := map[string]bool{}
 	var shares []config.Share
@@ -267,11 +277,13 @@ func (d configDTO) apply(c *config.Config) error {
 	c.Renderer.Enabled, c.Renderer.Name = d.Renderer.Enabled, rname
 	c.Renderer.Fullscreen, c.Renderer.Volume = d.Renderer.Fullscreen, max(0, min(d.Renderer.Volume, 100))
 	c.Renderer.MPV = strings.TrimSpace(d.Renderer.MPV)
+	c.Language = lang
 	return nil
 }
 
 type stateDTO struct {
 	Version      string     `json:"version"`
+	Lang         string     `json:"lang"` // language in effect: "zh-CN" or "en"
 	Config       configDTO  `json:"config"`
 	Status       app.Status `json:"status"`
 	ConfigPath   string     `json:"configPath"`
@@ -286,7 +298,7 @@ type stateDTO struct {
 func (s *Server) state() stateDTO {
 	cfg := s.ctl.Config()
 	st := stateDTO{
-		Version: s.version, Config: toDTO(cfg), Status: s.ctl.Service().Status(),
+		Version: s.version, Lang: i18n.Current().Tag(), Config: toDTO(cfg), Status: s.ctl.Service().Status(),
 		ConfigPath: s.ctl.Path(), LogPath: s.logPath, FirewallHint: app.FirewallHint(cfg.Port),
 	}
 	st.Autostart.Enabled, st.Autostart.Managed = s.platform.Autostart()
@@ -298,7 +310,7 @@ func (s *Server) getState(*http.Request) (any, error) { return s.state(), nil }
 func (s *Server) putConfig(r *http.Request) (any, error) {
 	var d configDTO
 	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(&d); err != nil {
-		return nil, fmt.Errorf("请求格式错误: %w", err)
+		return nil, i18n.E("请求格式错误: %w", "malformed request: %w", err)
 	}
 	if err := d.apply(&config.Config{}); err != nil {
 		return nil, err // invalid input: nothing saved

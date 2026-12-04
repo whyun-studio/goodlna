@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/media"
 	"github.com/whyun-studio/goodlna/internal/upnp"
 )
@@ -167,7 +168,7 @@ func (s *Server) media(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		s.log.Warn("打开文件失败", "path", path, "err", err)
+		s.log.Warn(i18n.T("打开文件失败", "cannot open file"), "path", path, "err", err)
 		http.NotFound(w, r)
 		return
 	}
@@ -202,11 +203,11 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`<!doctype html><meta charset="utf-8"><title>` + html.EscapeString(s.dev.FriendlyName) + `</title>`)
 	b.WriteString(`<body style="font-family:system-ui;max-width:40em;margin:2em auto">`)
 	b.WriteString(`<h1>` + html.EscapeString(s.dev.FriendlyName) + `</h1>`)
-	fmt.Fprintf(&b, `<p>goodlna %s · UUID %s · BOOTID %d</p><h2>共享目录</h2><ul>`,
-		html.EscapeString(s.dev.Version), s.dev.UUID, s.dev.BootID)
+	fmt.Fprintf(&b, `<p>goodlna %s · UUID %s · BOOTID %d</p><h2>%s</h2><ul>`,
+		html.EscapeString(s.dev.Version), s.dev.UUID, s.dev.BootID, i18n.T("共享目录", "Shared folders"))
 	for _, sh := range s.shares {
 		b.WriteString(`<li>` + html.EscapeString(sh.Name) + ` — <code>` + html.EscapeString(sh.Path) + `</code></li>`)
 	}
-	b.WriteString(`</ul><p><a href="` + DescPath + `">设备描述 desc.xml</a></p></body>`)
+	b.WriteString(`</ul><p><a href="` + DescPath + `">` + i18n.T("设备描述", "Device description") + ` desc.xml</a></p></body>`)
 	w.Write([]byte(b.String()))
 }

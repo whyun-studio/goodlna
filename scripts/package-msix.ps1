@@ -3,8 +3,8 @@
 # with the publisher certificate on submission. (To sideload it for testing,
 # sign it with a certificate whose subject equals the manifest Publisher.)
 #
-#   pwsh scripts/build.ps1 -Version 0.4.0
-#   pwsh scripts/package-msix.ps1 -Version 0.4.0
+#   pwsh scripts/build.ps1 -Version 0.1.0
+#   pwsh scripts/package-msix.ps1 -Version 0.1.0
 param(
   [Parameter(Mandatory)][string]$Version,
   [string]$DistDir = 'dist'

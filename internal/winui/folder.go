@@ -12,6 +12,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // The folder picker is the Vista+ IFileOpenDialog with FOS_PICKFOLDERS, called
@@ -74,7 +76,7 @@ func (o *comObject) call(slot int, args ...uintptr) uintptr {
 func (o *comObject) release() { o.call(vtRelease) }
 
 func hrError(what string, hr uintptr) error {
-	return fmt.Errorf("%s 失败 (HRESULT 0x%08X)", what, uint32(hr))
+	return i18n.E("%s 失败 (HRESULT 0x%08X)", "%s failed (HRESULT 0x%08X)", what, uint32(hr))
 }
 
 var pickerMu sync.Mutex
@@ -83,7 +85,7 @@ var pickerMu sync.Mutex
 // until the user chooses or cancels.
 func PickFolder(title, initial string) (string, bool, error) {
 	if !pickerMu.TryLock() {
-		return "", false, errors.New("选择文件夹的窗口已经打开了，请先完成或关闭它")
+		return "", false, errors.New(i18n.T("选择文件夹的窗口已经打开了，请先完成或关闭它", "The folder picker is already open; finish or close it first"))
 	}
 	defer pickerMu.Unlock()
 
@@ -115,7 +117,7 @@ func pickFolder(title, initial string) (string, bool, error) {
 		uintptr(unsafe.Pointer(&clsidFileOpenDialog)), 0, clsctxInprocServer,
 		uintptr(unsafe.Pointer(&iidIFileOpenDialog)), uintptr(unsafe.Pointer(&dlg)))
 	if hr != 0 {
-		return "", false, hrError("创建文件夹选择窗口", hr)
+		return "", false, hrError(i18n.T("创建文件夹选择窗口", "creating the folder picker"), hr)
 	}
 	defer dlg.release()
 
@@ -147,7 +149,7 @@ func pickFolder(title, initial string) (string, bool, error) {
 		return "", false, nil
 	}
 	if hr != 0 {
-		return "", false, hrError("显示文件夹选择窗口", hr)
+		return "", false, hrError(i18n.T("显示文件夹选择窗口", "showing the folder picker"), hr)
 	}
 
 	var item *comObject

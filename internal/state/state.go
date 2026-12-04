@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 type State struct {
@@ -37,7 +39,7 @@ func LoadAndBump(path string) (State, error) {
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(data, &st); err != nil {
-			return st, fmt.Errorf("状态文件 %s 损坏: %w", path, err)
+			return st, i18n.E("状态文件 %s 损坏: %w", "state file %s is corrupt: %w", path, err)
 		}
 	case errors.Is(err, os.ErrNotExist):
 	default:

@@ -6,10 +6,11 @@
 package netif
 
 import (
-	"fmt"
 	"net"
 	"slices"
 	"strings"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Iface is a usable interface with the IPv4 address SSDP advertises on it.
@@ -57,31 +58,31 @@ func Select(allow []string) ([]Iface, []Skipped, error) {
 			continue
 		}
 		if ip == nil {
-			skip("没有 IPv4 地址")
+			skip(i18n.T("没有 IPv4 地址", "no IPv4 address"))
 			continue
 		}
 		if len(allow) > 0 {
 			if slices.Contains(allow, ifc.Name) || slices.Contains(allow, addr) {
 				if ifc.Flags&net.FlagMulticast == 0 {
-					skip("不支持组播")
+					skip(i18n.T("不支持组播", "no multicast support"))
 					continue
 				}
 				out = append(out, Iface{ifc, ip, ipnet})
 			} else {
-				skip("不在 interfaces 白名单里")
+				skip(i18n.T("不在 interfaces 白名单里", "not in the interfaces allow-list"))
 			}
 			continue
 		}
 		if ifc.Flags&net.FlagMulticast == 0 {
-			skip("不支持组播")
+			skip(i18n.T("不支持组播", "no multicast support"))
 			continue
 		}
 		if !ip.IsPrivate() {
-			skip("不是私有网段（如 Tailscale 的 100.x、公网 IP）")
+			skip(i18n.T("不是私有网段（如 Tailscale 的 100.x、公网 IP）", "not a private network (e.g. Tailscale 100.x or a public IP)"))
 			continue
 		}
 		if h := virtualHint(ifc.Name); h != "" {
-			skip(fmt.Sprintf("名字含 %q，判定为虚拟网卡/TUN", h))
+			skip(i18n.F("名字含 %q，判定为虚拟网卡/TUN", "name contains %q, treated as a virtual/TUN adapter", h))
 			continue
 		}
 		out = append(out, Iface{ifc, ip, ipnet})

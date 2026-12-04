@@ -19,9 +19,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Status is the last polled player state.
@@ -90,7 +93,7 @@ func New(opt Options) *MPV {
 func FindMPV(explicit string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(explicit); err != nil {
-			return "", fmt.Errorf("找不到 mpv: %w", err)
+			return "", i18n.E("找不到 mpv: %w", "mpv not found: %w", err)
 		}
 		return explicit, nil
 	}
@@ -109,7 +112,7 @@ func FindMPV(explicit string) (string, error) {
 	if p, err := exec.LookPath("mpv"); err == nil {
 		return p, nil
 	}
-	return "", errors.New("找不到 mpv：把 mpv.exe 放到 goodlna.exe 同目录（或其 mpv 子目录），加入 PATH，或在配置里写 [renderer] mpv = '路径'")
+	return "", errors.New(i18n.T("找不到 mpv：把 mpv.exe 放到 goodlna.exe 同目录（或其 mpv 子目录），加入 PATH，或在配置里写 [renderer] mpv = '路径'", "mpv not found: put mpv.exe next to goodlna.exe (or in its mpv subfolder), add it to PATH, or set [renderer] mpv = 'path' in the config"))
 }
 
 // Events delivers player events. Slow consumers lose events rather than
@@ -131,7 +134,10 @@ func (m *MPV) do(c *call) error {
 
 // Load starts playing url, replacing whatever is playing. start is in seconds.
 func (m *MPV) Load(url, title string, start float64) error {
-	var opts []string
+	// mpv stays alive between casts, and a track chosen on its OSC (e.g. the
+	// audio button clicked to "no") would otherwise stick to every later
+	// file. Per-file options reset the track choice for each cast.
+	opts := []string{"aid=auto", "sid=auto"}
 	if start > 0 {
 		opts = append(opts, "start="+strconv.FormatFloat(start, 'f', 3, 64))
 	}
@@ -139,14 +145,8 @@ func (m *MPV) Load(url, title string, start float64) error {
 		// %N% quotes a value of N bytes, so commas in the title are safe.
 		opts = append(opts, fmt.Sprintf("force-media-title=%%%d%%%s", len(title), title))
 	}
-	load := []any{"loadfile", url, "replace"}
-	if len(opts) > 0 {
-		o := opts[0]
-		for _, x := range opts[1:] {
-			o += "," + x
-		}
-		load = append(load, -1, o) // index -1 = append position, ignored for replace (mpv >= 0.38)
-	}
+	// index -1 = append position, ignored for replace (mpv >= 0.38)
+	load := []any{"loadfile", url, "replace", -1, strings.Join(opts, ",")}
 	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
 }
 
@@ -181,7 +181,7 @@ func (m *MPV) emit(e Event) {
 	select {
 	case m.events <- e:
 	default:
-		m.opt.Log.Debug("播放器事件队列已满，丢弃", "kind", e.Kind)
+		m.opt.Log.Debug(i18n.T("播放器事件队列已满，丢弃", "player event queue full, dropping"), "kind", e.Kind)
 	}
 }
 
@@ -200,7 +200,7 @@ func (m *MPV) Run(stop <-chan struct{}) {
 		vol, mute := m.st.Volume, m.st.Mute
 		m.st = Status{Idle: true, Volume: vol, Mute: mute}
 		m.mu.Unlock()
-		m.opt.Log.Info("mpv 已退出", "reason", reason)
+		m.opt.Log.Info(i18n.T("mpv 已退出", "mpv exited"), "reason", reason)
 		m.emit(Event{Kind: EventExited, Detail: reason})
 	}
 	for {
@@ -251,7 +251,7 @@ func (m *MPV) Run(stop <-chan struct{}) {
 				}
 			}
 		case <-exited:
-			dead("进程结束（窗口被关闭？）")
+			dead(i18n.T("进程结束（窗口被关闭？）", "process ended (window closed?)"))
 		}
 	}
 }
@@ -319,11 +319,18 @@ func (m *MPV) spawn() (*process, error) {
 		"--title=${media-title} - " + m.opt.Title,
 		"--volume=" + strconv.Itoa(st.Volume),
 		"--mute=" + mute,
+		// The OSC's audio-track button cycles 1 -> "no" on a click or scroll,
+		// which silences the cast and is easy to hit by accident. Only the
+		// right-click track menu is kept (mpv cannot hide a single button).
+		"--script-opts-append=osc-audio_track_mbtn_left_command=",
+		"--script-opts-append=osc-audio_track_mbtn_mid_command=",
+		"--script-opts-append=osc-audio_track_wheel_down_command=",
+		"--script-opts-append=osc-audio_track_wheel_up_command=",
 	}
 	args = append(args, m.opt.Args...)
 	cmd := exec.Command(m.opt.Path, args...)
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("启动 mpv 失败: %w", err)
+		return nil, i18n.E("启动 mpv 失败: %w", "cannot start mpv: %w", err)
 	}
 	p := &process{cmd: cmd, exited: make(chan struct{}), log: m.opt.Log, onEvent: m.handleEvent}
 	go func() { cmd.Wait(); close(p.exited) }()
@@ -337,16 +344,16 @@ func (m *MPV) spawn() (*process, error) {
 		}
 		select {
 		case <-p.exited:
-			return nil, fmt.Errorf("mpv 启动后立即退出（参数有误？）: %s %v", m.opt.Path, args)
+			return nil, i18n.E("mpv 启动后立即退出（参数有误？）: %s %v", "mpv exited right after starting (bad arguments?): %s %v", m.opt.Path, args)
 		default:
 		}
 		if time.Now().After(deadline) {
 			p.kill()
-			return nil, fmt.Errorf("连接 mpv IPC 超时: %w", err)
+			return nil, i18n.E("连接 mpv IPC 超时: %w", "timed out connecting to mpv IPC: %w", err)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	m.opt.Log.Info("mpv 已启动", "pid", cmd.Process.Pid, "ipc", name)
+	m.opt.Log.Info(i18n.T("mpv 已启动", "mpv started"), "pid", cmd.Process.Pid, "ipc", name)
 	return p, nil
 }
 
@@ -359,7 +366,7 @@ func (m *MPV) handleEvent(ev mpvMsg) {
 		case "eof":
 			m.emit(Event{Kind: EventEnded})
 		case "error":
-			m.opt.Log.Warn("mpv 无法播放", "err", ev.FileError)
+			m.opt.Log.Warn(i18n.T("mpv 无法播放", "mpv cannot play"), "err", ev.FileError)
 			m.emit(Event{Kind: EventFailed, Detail: ev.FileError})
 		}
 	}

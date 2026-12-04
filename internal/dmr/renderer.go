@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/player"
 	"github.com/whyun-studio/goodlna/internal/upnp"
 )
@@ -120,7 +121,7 @@ func (r *Renderer) watch() {
 			}
 			r.status = "OK"
 		case player.EventEnded:
-			r.log.Info("播放结束", "title", r.title)
+			r.log.Info(i18n.T("播放结束", "playback finished"), "title", r.title)
 			r.setState(stateStopped)
 		case player.EventFailed:
 			r.status = "ERROR_OCCURRED"
@@ -160,13 +161,13 @@ func (r *Renderer) Shutdown(timeout time.Duration) {
 	if !active {
 		return
 	}
-	r.log.Info("投屏接收停止，通知手机播放已结束", "subscribers", r.avtEvents.Count())
+	r.log.Info(i18n.T("投屏接收停止，通知手机播放已结束", "renderer stopping, telling phones playback has ended"), "subscribers", r.avtEvents.Count())
 	r.avtEvents.NotifyAndWait([]upnp.KV{{K: "LastChange", V: avt}}, timeout)
 }
 
 func (r *Renderer) setState(s string) {
 	if r.state != s {
-		r.log.Debug("传输状态", "from", r.state, "to", s)
+		r.log.Debug(i18n.T("传输状态", "transport state"), "from", r.state, "to", s)
 		r.state = s
 	}
 }
@@ -323,7 +324,7 @@ func (r *Renderer) setURI(hr *http.Request, uri, meta string) error {
 	r.uri, r.meta, r.title = uri, meta, didlTitle(meta)
 	r.pendingSeek = 0
 	r.status = "OK"
-	r.log.Info("收到投屏", "title", r.title, "uri", uri, "from", hr.RemoteAddr, "ua", hr.UserAgent())
+	r.log.Info(i18n.T("收到投屏", "cast received"), "title", r.title, "uri", uri, "from", hr.RemoteAddr, "ua", hr.UserAgent())
 
 	switch r.state {
 	case statePlaying, stateTransitioning:
@@ -368,7 +369,7 @@ func (r *Renderer) play() error {
 }
 
 func (r *Renderer) loadFailed(err error) error {
-	r.log.Error("无法启动播放", "err", err)
+	r.log.Error(i18n.T("无法启动播放", "cannot start playback"), "err", err)
 	r.status = "ERROR_OCCURRED"
 	r.setState(stateStopped)
 	return &upnp.Error{Code: upnp.ErrActionFailed, Desc: err.Error()}

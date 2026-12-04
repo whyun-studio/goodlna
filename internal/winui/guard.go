@@ -9,6 +9,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // fyne.io/systray quits when its hidden window gets WM_CLOSE. That window
@@ -65,7 +67,7 @@ func GuardTrayWindow() error {
 	})
 	procEnumWindows.Call(cb, 0)
 	if found == 0 {
-		return errors.New("找不到托盘窗口")
+		return errors.New(i18n.T("找不到托盘窗口", "tray window not found"))
 	}
 	prev, _, err := procSetWindowLongPtrW.Call(found, gwlpWndProc, guardProc)
 	if prev == 0 {

@@ -5,6 +5,7 @@ package ssdp
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -18,6 +19,8 @@ import (
 	"golang.org/x/net/ipv4"
 
 	"github.com/whyun-studio/goodlna/internal/netif"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 const (
@@ -90,12 +93,12 @@ type sender struct {
 // begins answering and announcing.
 func Start(ctx context.Context, cfg Config) (*Server, error) {
 	if len(cfg.Ifaces) == 0 {
-		return nil, fmt.Errorf("没有可用的网卡")
+		return nil, errors.New(i18n.T("没有可用的网卡", "no usable network interface"))
 	}
 	lc := net.ListenConfig{Control: reuseAddr}
 	pconn, err := lc.ListenPacket(ctx, "udp4", fmt.Sprintf("0.0.0.0:%d", Port))
 	if err != nil {
-		return nil, fmt.Errorf("绑定 UDP %d 失败: %w", Port, err)
+		return nil, i18n.E("绑定 UDP %d 失败: %w", "cannot bind UDP %d: %w", Port, err)
 	}
 	conn := pconn.(*net.UDPConn)
 	pc := ipv4.NewPacketConn(conn)
@@ -105,23 +108,23 @@ func Start(ctx context.Context, cfg Config) (*Server, error) {
 	joined := 0
 	for _, ifc := range cfg.Ifaces {
 		if err := pc.JoinGroup(&ifc.Interface, &net.UDPAddr{IP: groupIP}); err != nil {
-			cfg.Log.Warn("加入组播组失败", "iface", ifc.Name, "ip", ifc.IP, "err", err)
+			cfg.Log.Warn(i18n.T("加入组播组失败", "cannot join the multicast group"), "iface", ifc.Name, "ip", ifc.IP, "err", err)
 			continue
 		}
 		snd, err := newSender(ifc)
 		if err != nil {
-			cfg.Log.Warn("创建组播发送 socket 失败", "iface", ifc.Name, "ip", ifc.IP, "err", err)
+			cfg.Log.Warn(i18n.T("创建组播发送 socket 失败", "cannot create the multicast send socket"), "iface", ifc.Name, "ip", ifc.IP, "err", err)
 			continue
 		}
 		s.senders = append(s.senders, snd)
 		joined++
 		for _, d := range cfg.Devices {
-			cfg.Log.Info("SSDP 已就绪", "iface", ifc.Name, "device", d.DeviceType, "location", cfg.location(ifc.IP, d.DescPath))
+			cfg.Log.Info(i18n.T("SSDP 已就绪", "SSDP ready"), "iface", ifc.Name, "device", d.DeviceType, "location", cfg.location(ifc.IP, d.DescPath))
 		}
 	}
 	if joined == 0 {
 		conn.Close()
-		return nil, fmt.Errorf("所有网卡都无法加入组播组 %s", Addr)
+		return nil, i18n.E("所有网卡都无法加入组播组 %s", "no interface could join the multicast group %s", Addr)
 	}
 
 	ctx, s.cancel = context.WithCancel(ctx)
@@ -162,7 +165,7 @@ func (s *Server) Close() {
 	for _, snd := range s.senders {
 		snd.conn.Close()
 	}
-	s.cfg.Log.Info("已发送 ssdp:byebye")
+	s.cfg.Log.Info(i18n.T("已发送 ssdp:byebye", "sent ssdp:byebye"))
 }
 
 func (s *Server) notifyLoop(ctx context.Context) {
@@ -197,7 +200,7 @@ func (s *Server) notifyLoop(ctx context.Context) {
 func (s *Server) send(snd *sender, msg []byte) {
 	dst := &net.UDPAddr{IP: groupIP, Port: Port}
 	if _, err := snd.pc.WriteTo(msg, nil, dst); err != nil {
-		s.cfg.Log.Debug("发送 NOTIFY 失败", "iface", snd.iface.Name, "err", err)
+		s.cfg.Log.Debug(i18n.T("发送 NOTIFY 失败", "sending NOTIFY failed"), "iface", snd.iface.Name, "err", err)
 	}
 }
 
@@ -234,7 +237,7 @@ func (s *Server) readLoop(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			s.cfg.Log.Debug("SSDP 读取错误", "err", err)
+			s.cfg.Log.Debug(i18n.T("SSDP 读取错误", "SSDP read error"), "err", err)
 			continue
 		}
 		req, err := parseRequest(buf[:n])
@@ -255,7 +258,7 @@ func (s *Server) handleSearch(ctx context.Context, req *http.Request, src *net.U
 		return
 	}
 	ifc, _ := netif.ForPeer(s.cfg.Ifaces, src.IP)
-	s.cfg.Log.Debug("收到 M-SEARCH", "from", src, "st", st, "ua", req.Header.Get("USER-AGENT"), "reply_ip", ifc.IP)
+	s.cfg.Log.Debug(i18n.T("收到 M-SEARCH", "M-SEARCH received"), "from", src, "st", st, "ua", req.Header.Get("USER-AGENT"), "reply_ip", ifc.IP)
 
 	mx, _ := strconv.Atoi(strings.TrimSpace(req.Header.Get("MX")))
 	mx = max(1, min(mx, 3))
@@ -268,7 +271,7 @@ func (s *Server) handleSearch(ctx context.Context, req *http.Request, src *net.U
 		}
 		for _, t := range matches {
 			if _, err := s.conn.WriteToUDP(s.response(ifc.IP, t), src); err != nil {
-				s.cfg.Log.Debug("回复 M-SEARCH 失败", "to", src, "err", err)
+				s.cfg.Log.Debug(i18n.T("回复 M-SEARCH 失败", "replying to M-SEARCH failed"), "to", src, "err", err)
 				return
 			}
 		}

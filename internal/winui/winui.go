@@ -16,6 +16,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 //go:embed icon.ico
@@ -134,7 +136,7 @@ func (p *Platform) Autostart() (enabled, managed bool) {
 
 func (p *Platform) SetAutostart(enabled bool) error {
 	if Packaged() {
-		return errors.New("商店版的开机启动请在 Windows 设置 > 应用 > 启动 中修改")
+		return errors.New(i18n.T("商店版的开机启动请在 Windows 设置 > 应用 > 启动 中修改", "For the Store version, change startup in Windows Settings > Apps > Startup"))
 	}
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE)
 	if err != nil {
@@ -153,5 +155,5 @@ func (p *Platform) SetAutostart(enabled bool) error {
 func (p *Platform) OpenStartupSettings() error { return OpenURL("ms-settings:startupapps") }
 
 func (p *Platform) PickFolder(initial string) (string, bool, error) {
-	return PickFolder("选择要共享的文件夹", initial)
+	return PickFolder(i18n.T("选择要共享的文件夹", "Choose a folder to share"), initial)
 }

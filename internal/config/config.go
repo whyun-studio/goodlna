@@ -4,11 +4,12 @@ package config
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Share is one directory exposed to DLNA clients.
@@ -26,6 +27,9 @@ type Config struct {
 	Interfaces     []string `toml:"interfaces"`      // optional allow-list of interface names or IPv4 addresses
 	NotifyInterval int      `toml:"notify_interval"` // seconds between ssdp:alive rounds
 	Renderer       Renderer `toml:"renderer"`
+	// Language of the tray menu, settings page and logs: "zh-CN", "en", or
+	// "" / "auto" to follow the Windows display language.
+	Language string `toml:"language"`
 }
 
 // Renderer configures the "cast to this PC" receiver.
@@ -40,10 +44,11 @@ type Renderer struct {
 
 // Default returns the built-in defaults.
 func Default() Config {
-	name, rname := "GooDLNA", "GooDLNA 投屏"
+	cast := i18n.T("投屏", "Cast")
+	name, rname := "GooDLNA", "GooDLNA "+cast
 	if h, err := os.Hostname(); err == nil && h != "" {
 		name = "GooDLNA (" + h + ")"
-		rname = "GooDLNA 投屏 (" + h + ")"
+		rname = "GooDLNA " + cast + " (" + h + ")"
 	}
 	return Config{
 		MediaServer: true,
@@ -67,7 +72,7 @@ func Load(path string) (cfg Config, found bool, err error) {
 		return cfg, false, err
 	}
 	if _, err := toml.Decode(string(data), &cfg); err != nil {
-		return cfg, true, fmt.Errorf("解析 %s: %w", path, err)
+		return cfg, true, i18n.E("解析 %s: %w", "parsing %s: %w", path, err)
 	}
 	return cfg, true, nil
 }
@@ -75,7 +80,7 @@ func Load(path string) (cfg Config, found bool, err error) {
 // Save writes the configuration atomically.
 func Save(path string, cfg Config) error {
 	var b bytes.Buffer
-	b.WriteString("# GooDLNA 配置文件。可以在设置页里修改，也可以手动编辑。\n\n")
+	b.WriteString(i18n.T("# GooDLNA 配置文件。可以在设置页里修改，也可以手动编辑。\n\n", "# GooDLNA configuration. Edit it on the settings page or by hand.\n\n"))
 	if err := toml.NewEncoder(&b).Encode(cfg); err != nil {
 		return err
 	}
@@ -92,16 +97,16 @@ func Save(path string, cfg Config) error {
 // checkBasics validates the fields that have no sensible fallback.
 func (c *Config) checkBasics() error {
 	if c.Name == "" {
-		return errors.New("媒体库名称不能为空")
+		return errors.New(i18n.T("媒体库名称不能为空", "The media library name cannot be empty"))
 	}
 	if c.Port <= 0 || c.Port > 65535 {
-		return fmt.Errorf("端口无效: %d", c.Port)
+		return i18n.E("端口无效: %d", "invalid port: %d", c.Port)
 	}
 	if c.NotifyInterval < 30 {
 		c.NotifyInterval = 30
 	}
 	if c.Renderer.Enabled && c.Renderer.Name == "" {
-		return errors.New("投屏名称不能为空")
+		return errors.New(i18n.T("投屏名称不能为空", "The cast receiver name cannot be empty"))
 	}
 	c.Renderer.Volume = max(0, min(c.Renderer.Volume, 100))
 	return nil
@@ -114,7 +119,7 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if !c.ServerActive() && !c.Renderer.Enabled {
-		return errors.New("既没有共享目录也没有开启投屏：在配置文件里加 [[share]] 或 [renderer] enabled = true，或用 -dir / -renderer 指定")
+		return errors.New(i18n.T("既没有共享目录也没有开启投屏：在配置文件里加 [[share]] 或 [renderer] enabled = true，或用 -dir / -renderer 指定", "no shared folders and casting is off: add [[share]] or [renderer] enabled = true to the config file, or pass -dir / -renderer"))
 	}
 	for i := range c.Shares {
 		if err := normalizeShare(&c.Shares[i]); err != nil {
@@ -126,34 +131,36 @@ func (c *Config) Validate() error {
 
 // Prepare is the lenient check used by the tray app: shares that are missing
 // right now (an unplugged drive) are left out of the running config and
-// reported as warnings instead of preventing startup.
-func (c *Config) Prepare() (warnings []string, err error) {
+// reported as warnings instead of preventing startup. missing lists their
+// paths as written in the config.
+func (c *Config) Prepare() (warnings, missing []string, err error) {
 	if err := c.checkBasics(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	kept := c.Shares[:0:0]
 	for _, s := range c.Shares {
 		if err := normalizeShare(&s); err != nil {
 			warnings = append(warnings, err.Error())
+			missing = append(missing, s.Path)
 			continue
 		}
 		kept = append(kept, s)
 	}
 	c.Shares = kept
-	return warnings, nil
+	return warnings, missing, nil
 }
 
 func normalizeShare(s *Share) error {
 	abs, err := filepath.Abs(s.Path)
 	if err != nil {
-		return fmt.Errorf("共享目录 %q: %w", s.Path, err)
+		return i18n.E("共享目录 %q: %w", "shared folder %q: %w", s.Path, err)
 	}
 	st, err := os.Stat(abs)
 	if err != nil {
-		return fmt.Errorf("共享目录 %q 不可用: %w", s.Path, err)
+		return i18n.E("共享目录 %q 不可用: %w", "shared folder %q is unavailable: %w", s.Path, err)
 	}
 	if !st.IsDir() {
-		return fmt.Errorf("共享目录 %q 不是文件夹", s.Path)
+		return i18n.E("共享目录 %q 不是文件夹", "shared folder %q is not a folder", s.Path)
 	}
 	s.Path = abs
 	if s.Name == "" {

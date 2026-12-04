@@ -7,6 +7,7 @@ import (
 
 	"github.com/whyun-studio/goodlna/internal/app"
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Controller serializes config changes from the tray menu and the settings
@@ -57,6 +58,7 @@ func (c *Controller) Update(fn func(*config.Config) error) error {
 		return err
 	}
 	c.cfg = next
+	i18n.Set(next.Language) // before the restart, so new messages use it
 	return c.svc.Restart(clone(next))
 }
 

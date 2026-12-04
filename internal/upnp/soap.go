@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Request is a parsed UPnP control request.
@@ -92,7 +94,7 @@ func ParseSOAP(r io.Reader, soapAction string) (Request, error) {
 		}
 	}
 	if req.Action == "" {
-		return req, errors.New("SOAP 请求里没有 action")
+		return req, errors.New(i18n.T("SOAP 请求里没有 action", "SOAP request has no action"))
 	}
 	return req, nil
 }
@@ -133,7 +135,7 @@ func ControlHandler(serviceType string, fn ActionFunc, debug func(msg string, ar
 	return func(w http.ResponseWriter, r *http.Request) {
 		req, err := ParseSOAP(r.Body, r.Header.Get("SOAPACTION"))
 		if err != nil {
-			debug("SOAP 解析失败", "err", err, "ua", r.UserAgent())
+			debug(i18n.T("SOAP 解析失败", "SOAP parse failed"), "err", err, "ua", r.UserAgent())
 			WriteFault(w, &Error{ErrInvalidAction, "Invalid Action"})
 			return
 		}
@@ -143,7 +145,7 @@ func ControlHandler(serviceType string, fn ActionFunc, debug func(msg string, ar
 			if !errors.As(err, &ue) {
 				ue = &Error{ErrActionFailed, err.Error()}
 			}
-			debug("SOAP 错误", "action", req.Action, "args", req.Args, "code", ue.Code, "desc", ue.Desc)
+			debug(i18n.T("SOAP 错误", "SOAP error"), "action", req.Action, "args", req.Args, "code", ue.Code, "desc", ue.Desc)
 			WriteFault(w, ue)
 			return
 		}

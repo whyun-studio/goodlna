@@ -100,9 +100,9 @@ form { display: grid; gap: 16px; }
 
 .field { display: grid; gap: 4px; margin: 12px 0; border: 0; padding: 0; min-inline-size: 0; }
 .field > span, .field > legend { font-weight: 600; padding: 0; }
-.field.narrow input { max-width: 10em; }
+.field.narrow input, .field.narrow select { max-width: 10em; }
 
-input[type="text"], input[type="number"] {
+input[type="text"], input[type="number"], select {
   font: inherit;
   color: inherit;
   background: var(--bg);
@@ -111,7 +111,7 @@ input[type="text"], input[type="number"] {
   padding: 6px 10px;
   min-width: 0;
 }
-input[type="text"]:focus-visible, input[type="number"]:focus-visible {
+input[type="text"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -142,7 +142,7 @@ button.danger { color: var(--err-text); }
 .shares { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 .shares li {
   display: grid;
-  grid-template-columns: 1fr 10em auto;
+  grid-template-columns: 1fr 12em auto;
   gap: 8px;
   align-items: center;
 }
@@ -195,3 +195,7 @@ details summary { cursor: pointer; color: var(--accent); margin-top: 4px; }
 .help { padding-inline-start: 20px; }
 
 footer { display: flex; justify-content: flex-end; }
+
+/* English pages are translated by i18n.js after parsing: hide until then so
+   the Chinese source text never flashes. */
+html[lang="en"]:not(.i18n-ready) body { visibility: hidden; }

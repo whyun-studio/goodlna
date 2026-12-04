@@ -12,6 +12,8 @@ import (
 	"golang.org/x/net/ipv4"
 
 	"github.com/whyun-studio/goodlna/internal/netif"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Response is one reply to an M-SEARCH.
@@ -88,7 +90,7 @@ func searchOne(ctx context.Context, ifc netif.Iface, msg []byte, wait time.Durat
 	// Send twice: UDP may drop one.
 	for i := 0; i < 2; i++ {
 		if _, err := pc.WriteTo(msg, nil, dst); err != nil {
-			return nil, fmt.Errorf("%s: 发送 M-SEARCH 失败: %w", ifc.Name, err)
+			return nil, i18n.E("%s: 发送 M-SEARCH 失败: %w", "%s: sending M-SEARCH failed: %w", ifc.Name, err)
 		}
 	}
 

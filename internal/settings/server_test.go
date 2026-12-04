@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/whyun-studio/goodlna/internal/app"
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 type fakePlatform struct {
@@ -201,3 +203,42 @@ func TestLogs(t *testing.T) {
 
 func jsonEsc(s string) string  { b, _ := json.Marshal(s); return string(b[1 : len(b)-1]) }
 func jsonNum(f float64) string { b, _ := json.Marshal(f); return string(b) }
+
+func TestLanguage(t *testing.T) {
+	defer i18n.Set("")
+	i18n.Set("en")
+	s, ts, cfgPath := newTest(t)
+
+	// The page is served in the language in effect.
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar}
+	res, err := c.Get(ts.URL + "/?t=" + s.token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `<html lang="en">`) {
+		t.Fatal("page language not substituted")
+	}
+
+	const form = `{"mediaServer":false,"name":"n","port":18201,"shares":[],"renderer":{"name":"r"},"language":%q}`
+	res, out := apiReq(t, s, ts, "PUT", "/api/config", fmt.Sprintf(form, "fr"))
+	if res.StatusCode != 400 || out["error"] == nil {
+		t.Fatalf("unsupported language accepted: %d %v", res.StatusCode, out)
+	}
+
+	res, out = apiReq(t, s, ts, "PUT", "/api/config", fmt.Sprintf(form, "zh-CN"))
+	if res.StatusCode != 200 {
+		t.Fatalf("save: %d %v", res.StatusCode, out)
+	}
+	if st, _ := out["state"].(map[string]any); st["lang"] != "zh-CN" {
+		t.Fatalf("state lang: %v", st["lang"])
+	}
+	if i18n.Current() != i18n.Chinese {
+		t.Fatal("language not switched")
+	}
+	if saved, _, _ := config.Load(cfgPath); saved.Language != "zh-CN" {
+		t.Fatalf("saved language: %q", saved.Language)
+	}
+}

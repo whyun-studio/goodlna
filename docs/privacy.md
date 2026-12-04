@@ -1,5 +1,7 @@
 # GooDLNA 隐私政策
 
+中文 | [English](privacy.en.md)
+
 生效日期：2026 年 12 月 4 日
 
 GooDLNA（以下称"本软件"）由 whyun 开发，是一款在 Windows 上运行的局域网投屏接收和媒体共享工具。

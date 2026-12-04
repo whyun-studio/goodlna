@@ -22,6 +22,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/whyun-studio/goodlna/internal/config"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // RootID is the mandatory ID of the top container.
@@ -182,7 +184,7 @@ func (t *Tree) Children(id string) ([]Object, error) {
 
 	dirs, files, nodes, err := t.scanDir(n.path, id)
 	if err != nil {
-		t.log.Warn("读取目录失败", "dir", n.path, "err", err)
+		t.log.Warn(i18n.T("读取目录失败", "cannot read folder"), "dir", n.path, "err", err)
 		return nil, ErrNotFound
 	}
 	t.register(nodes)
@@ -218,7 +220,7 @@ func (t *Tree) scanDir(dir, parentID string) (dirs, files []Object, nodes map[st
 			continue
 		}
 		if !utf8.ValidString(name) || strings.ContainsRune(name, utf8.RuneError) {
-			t.log.Warn("跳过无法表示为 UTF-8 的文件名", "dir", dir, "name", name)
+			t.log.Warn(i18n.T("跳过无法表示为 UTF-8 的文件名", "skipping a file name that is not valid UTF-8"), "dir", dir, "name", name)
 			continue
 		}
 		full := filepath.Join(dir, name)
@@ -298,7 +300,7 @@ func (t *Tree) reindex() bool {
 			queue = append(queue, job{d.Path, d.ID})
 		}
 	}
-	t.log.Info("已重建目录索引", "objects", count, "dur", time.Since(t0).Round(time.Millisecond))
+	t.log.Info(i18n.T("已重建目录索引", "folder index rebuilt"), "objects", count, "dur", time.Since(t0).Round(time.Millisecond))
 	return true
 }
 

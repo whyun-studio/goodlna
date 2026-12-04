@@ -2,7 +2,7 @@
 # version info embedded. Used by CI and for local builds:
 #
 #   pwsh scripts/build.ps1                 # version from main.go
-#   pwsh scripts/build.ps1 -Version 0.4.0
+#   pwsh scripts/build.ps1 -Version 0.1.0
 param(
   [string]$Version = '',
   [string]$OutDir = 'dist'

@@ -23,7 +23,11 @@ go run ./cmd/genicons                     # 改了图标设计后重新生成 ic
 
 ## 约定
 
-- 代码注释用英文，界面文字、日志、文档用中文。
+- 代码注释用英文。
+- 界面文字和日志中英双语，按系统语言或配置 `language` 选择：
+  - Go：写成 `i18n.T("中文", "English")`；格式化用 `i18n.F`，返回错误用 `i18n.E`（支持 `%w`）。不要再直接写只有中文的字符串。
+  - 设置页：静态文字在 `index.html` 里写中文，并加 `data-i18n` / `data-i18n-placeholder` / `data-i18n-label` 键，英文写在 `assets/i18n.js` 的 `en` 里；`app.js` 里的动态文字用 `t(key)`，`zh` 和 `en` 都要写。
+- 文档以中文为主。README 默认是英文（`README.md`），中文版是 `README.zh-CN.md`；`docs/privacy.en.md` 是隐私政策的英文版。中英文版本要同步修改。
 - 提交前 `gofmt`、`go vet`、`go test` 都要通过（CI 会检查）。
 - 不要提交 exe、`dist/`、`*.syso`、`mpv/`。
 - 不要在仓库里写入个人信息（用户名、主机名、真实 IP、本机路径）。截图用演示数据。
@@ -35,11 +39,12 @@ go run ./cmd/genicons                     # 改了图标设计后重新生成 ic
 
 1. **改版本号**：`main.go` 里的 `var version = "X.Y.Z"`。
 2. **更新商店资料 CSV**：`store_apply/listingData-9PB983DTCKQV-*.csv`。这个目录被 `.gitignore` 排除，只在维护者本机，不进仓库。
-   - 必改：`ReleaseNotes`（本版更新内容，中文，1500 字以内）。
+   - CSV 有两列内容：`default` 是中文，`en-us` 是英文。下面每一项两列都要改。
+   - 必改：`ReleaseNotes`（本版更新内容，各 1500 字以内）。
    - 功能有变化时同步改：`Description`、`Feature1`–`Feature20`、`ShortDescription`、`SearchTerm1`–`SearchTerm7`。
-   - 界面有变化时重新截图，放进 `store_apply/screenshots/`，并更新 `DesktopScreenshot*` 和 `DesktopScreenshotCaption*`。截图要用演示数据，不能出现真实主机名、用户名、IP。
-   - 用 UTF-8 保存，保留文件原有的列和行，只改 `default` 列。
-3. **更新 README**（如果功能、用法有变化）。
+   - 界面有变化时重新截图，中文截图放进 `store_apply/screenshots/`，英文截图放进 `store_apply/screenshots/en-us/`，并更新 `DesktopScreenshot*` 和 `DesktopScreenshotCaption*`。截图要用演示数据，不能出现真实主机名、用户名、IP。
+   - 用 UTF-8（带 BOM）保存，保留文件原有的行和列，只改 `default` 和 `en-us` 两列。
+3. **更新 README**（如果功能、用法有变化）：`README.md`（英文）和 `README.zh-CN.md`（中文）都要改。
 4. **提交并打 tag**：`git tag vX.Y.Z && git push origin main vX.Y.Z`。
    GitHub Actions 的 Release 工作流会测试、编译，并在 GitHub Release 上发布：
    - `GooDLNA-X.Y.Z-windows-x64.zip`：便携版（不含 mpv）

@@ -16,12 +16,13 @@ import (
 	"time"
 
 	"github.com/whyun-studio/goodlna/internal/control"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/media"
 	"github.com/whyun-studio/goodlna/internal/netif"
 	"github.com/whyun-studio/goodlna/internal/upnp"
 )
 
-const castUsage = `用法: goodlna cast <命令> [-to 名字] [参数]
+const castUsageZH = `用法: goodlna cast <命令> [-to 名字] [参数]
 
   list                     列出局域网里的投屏接收端（MediaRenderer）
   play [-title T] <URL|文件> 推送并播放；本地文件会临时开一个 HTTP 服务，按 Ctrl+C 结束
@@ -33,18 +34,32 @@ const castUsage = `用法: goodlna cast <命令> [-to 名字] [参数]
   -to 名字   按名字（子串，不区分大小写）选择接收端；只有一个时可省略
   选项要写在参数前面，例如: goodlna cast play -to 投屏 http://...`
 
+const castUsageEN = `Usage: goodlna cast <command> [-to NAME] [args]
+
+  list                     list the renderers (MediaRenderer) on the LAN
+  play [-title T] <URL|file> push and play; a local file is served over a temporary HTTP server until Ctrl+C
+  pause | resume | stop    pause / resume / stop
+  seek <H:MM:SS|seconds>   jump to a position
+  volume <0-100>           set the volume
+  status                   current state and position
+
+  -to NAME   pick the renderer by name (substring, case-insensitive); optional if there is only one
+  Options go before the arguments, e.g.: goodlna cast play -to Cast http://...`
+
+func castUsage() string { return i18n.T(castUsageZH, castUsageEN) }
+
 func runCast(args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "help" {
-		fmt.Println(castUsage)
+		fmt.Println(castUsage())
 		return nil
 	}
 	verb := args[0]
 	fs := flag.NewFlagSet("goodlna cast "+verb, flag.ExitOnError)
-	to := fs.String("to", "", "接收端名字（子串）")
-	title := fs.String("title", "", "play: 显示的标题")
-	wait := fs.Duration("wait", 2*time.Second, "搜索等待时间")
-	all := fs.Bool("all-ifaces", false, "在所有启用的网卡上搜索")
-	fs.Usage = func() { fmt.Println(castUsage) }
+	to := fs.String("to", "", i18n.T("接收端名字（子串）", "renderer name (substring)"))
+	title := fs.String("title", "", i18n.T("play: 显示的标题", "play: title to show"))
+	wait := fs.Duration("wait", 2*time.Second, i18n.T("搜索等待时间", "how long to search"))
+	all := fs.Bool("all-ifaces", false, i18n.T("在所有启用的网卡上搜索", "search on every enabled network interface"))
+	fs.Usage = func() { fmt.Println(castUsage()) }
 	fs.Parse(args[1:])
 	rest := fs.Args()
 
@@ -58,7 +73,7 @@ func runCast(args []string) error {
 	}
 	if verb == "list" {
 		if len(rs) == 0 {
-			fmt.Println("没有找到投屏接收端。")
+			fmt.Println(i18n.T("没有找到投屏接收端。", "No renderers found."))
 		}
 		for _, r := range rs {
 			fmt.Printf("%s\n  %s\n  %s\n", r.Name, r.Location, r.Server)
@@ -73,7 +88,7 @@ func runCast(args []string) error {
 	switch verb {
 	case "play":
 		if len(rest) != 1 {
-			return errors.New("play 需要一个 URL 或文件路径")
+			return errors.New(i18n.T("play 需要一个 URL 或文件路径", "play needs a URL or a file path"))
 		}
 		return castPlay(r, ifaces, rest[0], *title)
 	case "pause":
@@ -84,7 +99,7 @@ func runCast(args []string) error {
 		_, err = r.AVT("Stop")
 	case "seek":
 		if len(rest) != 1 {
-			return errors.New("seek 需要一个时间，如 0:01:30")
+			return errors.New(i18n.T("seek 需要一个时间，如 0:01:30", "seek needs a time, e.g. 0:01:30"))
 		}
 		target := rest[0]
 		if n, err := strconv.Atoi(target); err == nil {
@@ -93,16 +108,16 @@ func runCast(args []string) error {
 		_, err = r.AVT("Seek", upnp.KV{K: "Unit", V: "REL_TIME"}, upnp.KV{K: "Target", V: target})
 	case "volume":
 		if len(rest) != 1 {
-			return errors.New("volume 需要 0-100")
+			return errors.New(i18n.T("volume 需要 0-100", "volume needs 0-100"))
 		}
 		_, err = r.RC("SetVolume", upnp.KV{K: "DesiredVolume", V: rest[0]})
 	case "status":
 		return castStatus(r)
 	default:
-		return fmt.Errorf("未知命令 %q\n\n%s", verb, castUsage)
+		return i18n.E("未知命令 %q\n\n%s", "unknown command %q\n\n%s", verb, castUsage())
 	}
 	if err == nil {
-		fmt.Printf("%s: %s 完成\n", r.Name, verb)
+		fmt.Println(i18n.F("%s: %s 完成", "%s: %s done", r.Name, verb))
 	}
 	return err
 }
@@ -118,13 +133,13 @@ func pick(rs []control.Renderer, to string) (control.Renderer, error) {
 	case len(hits) == 1:
 		return hits[0], nil
 	case len(hits) == 0:
-		return control.Renderer{}, fmt.Errorf("没有找到匹配 %q 的接收端（共发现 %d 个，用 goodlna cast list 查看）", to, len(rs))
+		return control.Renderer{}, i18n.E("没有找到匹配 %q 的接收端（共发现 %d 个，用 goodlna cast list 查看）", "no renderer matches %q (%d found, see goodlna cast list)", to, len(rs))
 	}
 	var names []string
 	for _, h := range hits {
 		names = append(names, h.Name)
 	}
-	return control.Renderer{}, fmt.Errorf("有多个接收端，用 -to 指定: %s", strings.Join(names, " / "))
+	return control.Renderer{}, i18n.E("有多个接收端，用 -to 指定: %s", "several renderers found, pick one with -to: %s", strings.Join(names, " / "))
 }
 
 func castStatus(r control.Renderer) error {
@@ -136,10 +151,10 @@ func castStatus(r control.Renderer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s\n  状态: %s (%s)\n  进度: %s / %s\n  地址: %s\n",
-		r.Name, ti["CurrentTransportState"], ti["CurrentTransportStatus"], pi["RelTime"], pi["TrackDuration"], pi["TrackURI"])
+	fmt.Print(i18n.F("%s\n  状态: %s (%s)\n  进度: %s / %s\n  地址: %s\n", "%s\n  State:    %s (%s)\n  Position: %s / %s\n  URL:      %s\n",
+		r.Name, ti["CurrentTransportState"], ti["CurrentTransportStatus"], pi["RelTime"], pi["TrackDuration"], pi["TrackURI"]))
 	if vol, err := r.RC("GetVolume"); err == nil {
-		fmt.Printf("  音量: %s\n", vol["CurrentVolume"])
+		fmt.Print(i18n.F("  音量: %s\n", "  Volume:   %s\n", vol["CurrentVolume"]))
 	}
 	return nil
 }
@@ -158,7 +173,7 @@ func castPlay(r control.Renderer, ifaces []netif.Iface, target, title string) er
 		return err
 	}
 	if st, err := os.Stat(abs); err != nil || st.IsDir() {
-		return fmt.Errorf("%s 不是 URL，也不是文件", target)
+		return i18n.E("%s 不是 URL，也不是文件", "%s is neither a URL nor a file", target)
 	}
 	loc, err := url.Parse(r.Location)
 	if err != nil {
@@ -166,7 +181,7 @@ func castPlay(r control.Renderer, ifaces []netif.Iface, target, title string) er
 	}
 	ifc, ok := netif.ForPeer(ifaces, net.ParseIP(loc.Hostname()))
 	if !ok {
-		return errors.New("找不到通往接收端的网卡")
+		return errors.New(i18n.T("找不到通往接收端的网卡", "no network interface reaches the renderer"))
 	}
 	ln, err := net.Listen("tcp4", ifc.IP.String()+":0")
 	if err != nil {
@@ -195,7 +210,7 @@ func castPlay(r control.Renderer, ifaces []netif.Iface, target, title string) er
 	if err := sendPlay(r, u, title, mime); err != nil {
 		return err
 	}
-	fmt.Printf("正在提供 %s\n按 Ctrl+C 停止播放并退出。\n", u)
+	fmt.Print(i18n.F("正在提供 %s\n按 Ctrl+C 停止播放并退出。\n", "Serving %s\nPress Ctrl+C to stop playback and quit.\n", u))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	<-ctx.Done()
@@ -218,6 +233,6 @@ func sendPlay(r control.Renderer, uri, title, mime string) error {
 	if _, err := r.AVT("Play", upnp.KV{K: "Speed", V: "1"}); err != nil {
 		return err
 	}
-	fmt.Printf("已投到 %s: %s\n", r.Name, title)
+	fmt.Println(i18n.F("已投到 %s: %s", "Cast to %s: %s", r.Name, title))
 	return nil
 }

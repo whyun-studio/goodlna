@@ -34,3 +34,20 @@ func TestValidate(t *testing.T) {
 		t.Fatal("missing dir should be an error")
 	}
 }
+
+func TestPrepareMissingShare(t *testing.T) {
+	dir := t.TempDir()
+	gone := filepath.Join(dir, "unplugged")
+	cfg := Default()
+	cfg.Shares = []Share{{Path: dir}, {Path: gone}}
+	warnings, missing, err := cfg.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 1 || len(missing) != 1 || missing[0] != gone {
+		t.Fatalf("warnings=%q missing=%q", warnings, missing)
+	}
+	if len(cfg.Shares) != 1 || cfg.Shares[0].Path != dir {
+		t.Fatalf("kept: %+v", cfg.Shares)
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/whyun-studio/goodlna/internal/i18n"
 )
 
 // Subscriptions implements GENA for one service: SUBSCRIBE / renew /
@@ -80,7 +82,7 @@ func (s *Subscriptions) Handle(w http.ResponseWriter, r *http.Request, initial f
 		s.subs[sub.sid] = sub
 		s.mu.Unlock()
 		s.writeAccepted(w, sub.sid, timeout)
-		s.log.Debug("GENA 订阅", "path", r.URL.Path, "sid", sub.sid, "callback", cbs[0], "ua", r.UserAgent())
+		s.log.Debug(i18n.T("GENA 订阅", "GENA subscribe"), "path", r.URL.Path, "sid", sub.sid, "callback", cbs[0], "ua", r.UserAgent())
 		go func() {
 			time.Sleep(100 * time.Millisecond) // let the client handle the SUBSCRIBE response first
 			s.send(sub, initial())
@@ -188,7 +190,7 @@ func (s *Subscriptions) send(sub *subscriber, props []KV) {
 		req.Header["SEQ"] = []string{strconv.FormatUint(uint64(seq), 10)}
 		resp, err := s.client.Do(req)
 		if err != nil {
-			s.log.Debug("GENA NOTIFY 失败", "callback", cb, "err", err)
+			s.log.Debug(i18n.T("GENA NOTIFY 失败", "GENA NOTIFY failed"), "callback", cb, "err", err)
 			continue
 		}
 		resp.Body.Close()

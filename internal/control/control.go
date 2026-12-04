@@ -6,13 +6,13 @@ package control
 import (
 	"context"
 	"encoding/xml"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/netif"
 	"github.com/whyun-studio/goodlna/internal/ssdp"
 	"github.com/whyun-studio/goodlna/internal/upnp"
@@ -121,7 +121,7 @@ func fetch(location string) (Renderer, error) {
 	}
 	r, ok := walk(root.Device)
 	if !ok {
-		return Renderer{}, fmt.Errorf("%s: 没有 AVTransport 服务", location)
+		return Renderer{}, i18n.E("%s: 没有 AVTransport 服务", "%s: no AVTransport service", location)
 	}
 	return r, nil
 }
@@ -134,7 +134,7 @@ func (r *Renderer) AVT(action string, args ...upnp.KV) (map[string]string, error
 // RC calls a RenderingControl action with InstanceID 0 and Channel Master.
 func (r *Renderer) RC(action string, args ...upnp.KV) (map[string]string, error) {
 	if r.RCSURL == "" {
-		return nil, fmt.Errorf("%s 没有 RenderingControl 服务", r.Name)
+		return nil, i18n.E("%s 没有 RenderingControl 服务", "%s has no RenderingControl service", r.Name)
 	}
 	return call(r.RCSURL, rcsType, action, append([]upnp.KV{{K: "InstanceID", V: "0"}, {K: "Channel", V: "Master"}}, args...))
 }
@@ -167,9 +167,9 @@ func call(controlURL, serviceType, action string, args []upnp.KV) (map[string]st
 			Desc string `xml:"Body>Fault>detail>UPnPError>errorDescription"`
 		}
 		if xml.Unmarshal(body, &f) == nil && f.Code != 0 {
-			return nil, fmt.Errorf("%s 失败: UPnP 错误 %d %s", action, f.Code, f.Desc)
+			return nil, i18n.E("%s 失败: UPnP 错误 %d %s", "%s failed: UPnP error %d %s", action, f.Code, f.Desc)
 		}
-		return nil, fmt.Errorf("%s 失败: HTTP %d", action, resp.StatusCode)
+		return nil, i18n.E("%s 失败: HTTP %d", "%s failed: HTTP %d", action, resp.StatusCode)
 	}
 	parsed, err := upnp.ParseSOAP(strings.NewReader(string(body)), "")
 	if err != nil {

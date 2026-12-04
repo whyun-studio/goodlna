@@ -26,13 +26,14 @@ import (
 
 	"github.com/whyun-studio/goodlna/internal/app"
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/netif"
 	"github.com/whyun-studio/goodlna/internal/ssdp"
 	"github.com/whyun-studio/goodlna/internal/state"
 )
 
 // version is overridden at release time: -ldflags "-X main.version=X.Y.Z".
-var version = "0.3.1"
+var version = "0.1.0"
 
 // guiBuild is set with -ldflags "-X main.guiBuild=true" for the tray build.
 var guiBuild = "false"
@@ -55,7 +56,7 @@ func main() {
 		err = runServer(os.Args[1:])
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "错误:", err)
+		fmt.Fprintln(os.Stderr, i18n.T("错误:", "Error:"), err)
 		os.Exit(1)
 	}
 }
@@ -80,18 +81,18 @@ func newLogger(verbose bool) *slog.Logger {
 
 func runServer(args []string) error {
 	fs := flag.NewFlagSet("goodlna", flag.ExitOnError)
-	cfgPath := fs.String("config", defaultConfigPath(), "配置文件路径")
-	statePath := fs.String("state", state.DefaultPath(), "状态文件路径（保存设备 UUID 和 BOOTID）")
+	cfgPath := fs.String("config", defaultConfigPath(), i18n.T("配置文件路径", "config file path"))
+	statePath := fs.String("state", state.DefaultPath(), i18n.T("状态文件路径（保存设备 UUID 和 BOOTID）", "state file path (keeps the device UUIDs and BOOTID)"))
 	var dirs []string
-	fs.Func("dir", "共享目录（可重复；指定后忽略配置文件里的 [[share]]）", func(s string) error {
+	fs.Func("dir", i18n.T("共享目录（可重复；指定后忽略配置文件里的 [[share]]）", "folder to share (repeatable; overrides [[share]] in the config file)"), func(s string) error {
 		dirs = append(dirs, s)
 		return nil
 	})
-	name := fs.String("name", "", "媒体服务器名（覆盖配置）")
-	port := fs.Int("port", 0, "HTTP 端口（覆盖配置）")
-	renderer := fs.Bool("renderer", false, "开启投屏接收（手机投屏到本机，用 mpv 播放）")
-	mpvPath := fs.String("mpv", "", "mpv 路径（覆盖配置）")
-	verbose := fs.Bool("v", false, "输出调试日志（每个 SSDP/HTTP/SOAP 请求）")
+	name := fs.String("name", "", i18n.T("媒体服务器名（覆盖配置）", "media server name (overrides the config)"))
+	port := fs.Int("port", 0, i18n.T("HTTP 端口（覆盖配置）", "HTTP port (overrides the config)"))
+	renderer := fs.Bool("renderer", false, i18n.T("开启投屏接收（手机投屏到本机，用 mpv 播放）", "turn on casting (phones cast to this PC, played with mpv)"))
+	mpvPath := fs.String("mpv", "", i18n.T("mpv 路径（覆盖配置）", "mpv path (overrides the config)"))
+	verbose := fs.Bool("v", false, i18n.T("输出调试日志（每个 SSDP/HTTP/SOAP 请求）", "debug log (every SSDP/HTTP/SOAP request)"))
 	fs.Parse(args)
 
 	log := newLogger(*verbose)
@@ -99,8 +100,9 @@ func runServer(args []string) error {
 	if err != nil {
 		return err
 	}
+	i18n.Set(cfg.Language)
 	if found {
-		log.Info("已加载配置", "path", *cfgPath)
+		log.Info(i18n.T("已加载配置", "config loaded"), "path", *cfgPath)
 	}
 	if len(dirs) > 0 {
 		cfg.MediaServer = true
@@ -129,21 +131,21 @@ func runServer(args []string) error {
 	if err := svc.Restart(cfg); err != nil {
 		return err
 	}
-	log.Info("如果手机/电视看不到本机，以管理员身份运行以下命令放行防火墙：\n" + app.FirewallHint(cfg.Port))
+	log.Info(i18n.T("如果手机/电视看不到本机，以管理员身份运行以下命令放行防火墙：\n", "If phones or TVs cannot see this PC, run these commands as administrator to open the firewall:\n") + app.FirewallHint(cfg.Port))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	<-ctx.Done()
-	log.Info("正在退出…")
+	log.Info(i18n.T("正在退出…", "quitting…"))
 	svc.Stop()
 	return nil
 }
 
 func runDiscover(args []string) error {
 	fs := flag.NewFlagSet("goodlna discover", flag.ExitOnError)
-	st := fs.String("st", "ssdp:all", "搜索目标（ssdp:all / upnp:rootdevice / urn:schemas-upnp-org:device:MediaServer:1 …）")
-	wait := fs.Duration("wait", 3*time.Second, "等待应答的时间")
-	all := fs.Bool("all-ifaces", false, "在所有启用的网卡上搜索（包括被判定为虚拟网卡的）")
+	st := fs.String("st", "ssdp:all", i18n.T("搜索目标（ssdp:all / upnp:rootdevice / urn:schemas-upnp-org:device:MediaServer:1 …）", "search target (ssdp:all / upnp:rootdevice / urn:schemas-upnp-org:device:MediaServer:1 …)"))
+	wait := fs.Duration("wait", 3*time.Second, i18n.T("等待应答的时间", "how long to wait for replies"))
+	all := fs.Bool("all-ifaces", false, i18n.T("在所有启用的网卡上搜索（包括被判定为虚拟网卡的）", "search on every enabled interface (including ones treated as virtual)"))
 	fs.Parse(args)
 
 	ifaces, err := searchIfaces(*all)
@@ -151,21 +153,21 @@ func runDiscover(args []string) error {
 		return err
 	}
 	for _, i := range ifaces {
-		fmt.Printf("在 %s (%s) 上搜索 %s …\n", i.Name, i.IP, *st)
+		fmt.Println(i18n.F("在 %s (%s) 上搜索 %s …", "Searching %[3]s on %[1]s (%[2]s)…", i.Name, i.IP, *st))
 	}
 	rs, err := ssdp.Search(context.Background(), ifaces, *st, *wait)
 	if err != nil {
 		return err
 	}
 	if len(rs) == 0 {
-		fmt.Println("没有收到任何应答。")
+		fmt.Println(i18n.T("没有收到任何应答。", "No replies."))
 		return nil
 	}
 	for _, r := range rs {
-		fmt.Printf("\n[%s] 来自 %s\n  LOCATION: %s\n  SERVER:   %s\n  ST:       %s\n  USN:      %s\n",
+		fmt.Printf("\n[%s] "+i18n.T("来自", "from")+" %s\n  LOCATION: %s\n  SERVER:   %s\n  ST:       %s\n  USN:      %s\n",
 			r.Iface, r.From, r.Location, r.Server, r.ST, r.USN)
 	}
-	fmt.Printf("\n共 %d 条应答。\n", len(rs))
+	fmt.Print(i18n.F("\n共 %d 条应答。\n", "\n%d replies.\n", len(rs)))
 	return nil
 }
 
@@ -179,7 +181,7 @@ func searchIfaces(all bool) ([]netif.Iface, error) {
 		ifaces, _, err = netif.Select(nil)
 	}
 	if err == nil && len(ifaces) == 0 {
-		err = errors.New("没有可用的网卡")
+		err = errors.New(i18n.T("没有可用的网卡", "no usable network interface"))
 	}
 	return ifaces, err
 }

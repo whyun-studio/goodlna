@@ -4,7 +4,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/whyun-studio/goodlna/internal/app"
 	"github.com/whyun-studio/goodlna/internal/config"
+	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/settings"
 	"github.com/whyun-studio/goodlna/internal/state"
 	"github.com/whyun-studio/goodlna/internal/winui"
@@ -58,7 +58,7 @@ func runTray(args []string) error {
 			return winui.OpenURL(url)
 		}
 		if !*autostart {
-			winui.MessageBox("GooDLNA", "GooDLNA 已经在运行了。点击任务栏通知区域的 GooDLNA 图标打开设置。", false)
+			winui.MessageBox("GooDLNA", i18n.T("GooDLNA 已经在运行了。点击任务栏通知区域的 GooDLNA 图标打开设置。", "GooDLNA is already running. Click the GooDLNA icon in the notification area to open the settings."), false)
 		}
 		return nil
 	}
@@ -67,21 +67,22 @@ func runTray(args []string) error {
 	logs := app.NewLogBuffer(1000)
 	log, closer, err := app.NewFileLogger(logPath, logs, *verbose)
 	if err != nil {
-		return fmt.Errorf("无法创建日志文件: %w", err)
+		return i18n.E("无法创建日志文件: %w", "cannot create the log file: %w", err)
 	}
 	defer closer.Close()
-	log.Info("GooDLNA 启动", "version", version, "config", cfgPath)
+	log.Info(i18n.T("GooDLNA 启动", "GooDLNA starting"), "version", version, "config", cfgPath)
 
 	cfg, found, err := config.Load(cfgPath)
+	i18n.Set(cfg.Language)
 	if err != nil {
-		return fmt.Errorf("配置文件有错误，请修改或删除后重试：\n%s\n\n%w", cfgPath, err)
+		return i18n.E("配置文件有错误，请修改或删除后重试：\n%s\n\n%w", "The config file has an error. Fix or delete it and try again:\n%s\n\n%w", cfgPath, err)
 	}
 	if !found {
 		// First run: phone-to-PC casting is what most people want; the media
 		// server waits until a folder is added.
 		cfg.Renderer.Enabled = true
 		if err := config.Save(cfgPath, cfg); err != nil {
-			log.Warn("无法保存配置", "err", err)
+			log.Warn(i18n.T("无法保存配置", "cannot save the config"), "err", err)
 		}
 	}
 
@@ -100,18 +101,18 @@ func runTray(args []string) error {
 		LogPath: logPath, OnQuit: quitTray, Log: log,
 	})
 	if err := srv.Listen(); err != nil {
-		return fmt.Errorf("无法启动设置页: %w", err)
+		return i18n.E("无法启动设置页: %w", "cannot start the settings page: %w", err)
 	}
 	t.url = srv.URL()
 	if err := inst.Publish(t.url); err != nil {
-		log.Warn("无法写入设置页地址", "err", err)
+		log.Warn(i18n.T("无法写入设置页地址", "cannot write the settings page address"), "err", err)
 	}
-	log.Info("设置页已就绪", "addr", "127.0.0.1")
+	log.Info(i18n.T("设置页已就绪", "settings page ready"), "addr", "127.0.0.1")
 
 	if !*autostart && (!found || startErr != nil) {
 		t.openSettings()
 	}
-	systray.Run(t.onReady, func() { log.Info("正在退出…") })
+	systray.Run(t.onReady, func() { log.Info(i18n.T("正在退出…", "quitting…")) })
 	return nil
 }
 
@@ -123,7 +124,7 @@ func quitTray() {
 }
 
 func fatalDialog(err error) {
-	winui.MessageBox("GooDLNA", "GooDLNA 无法启动：\n\n"+err.Error(), true)
+	winui.MessageBox("GooDLNA", i18n.T("GooDLNA 无法启动：\n\n", "GooDLNA cannot start:\n\n")+err.Error(), true)
 	os.Exit(1)
 }
 
@@ -133,18 +134,19 @@ type tray struct {
 	log      *slog.Logger
 	url      string
 
-	status, server, renderer, autostart *systray.MenuItem
+	status, open, server, renderer, autostart, quit *systray.MenuItem
+	lang                                            i18n.Lang // language of the menu labels
 }
 
 func (t *tray) openSettings() {
 	if err := winui.OpenURL(t.url); err != nil {
-		t.log.Error("无法打开浏览器", "err", err)
+		t.log.Error(i18n.T("无法打开浏览器", "cannot open the browser"), "err", err)
 	}
 }
 
 func (t *tray) onReady() {
 	if err := winui.GuardTrayWindow(); err != nil {
-		t.log.Warn("无法保护托盘窗口，Alt+F4 可能会退出 GooDLNA", "err", err)
+		t.log.Warn(i18n.T("无法保护托盘窗口，Alt+F4 可能会退出 GooDLNA", "cannot protect the tray window; Alt+F4 may quit GooDLNA"), "err", err)
 	}
 	systray.SetIcon(winui.Icon)
 	systray.SetTooltip("GooDLNA")
@@ -154,24 +156,22 @@ func (t *tray) onReady() {
 
 	t.status = systray.AddMenuItem("GooDLNA", "")
 	t.status.Disable()
-	open := systray.AddMenuItem("打开设置", "在浏览器中打开设置页")
+	t.open = systray.AddMenuItem("", "")
 	systray.AddSeparator()
 	cfg := t.ctl.Config()
-	t.server = systray.AddMenuItemCheckbox("媒体库共享", "让电视、手机浏览本机共享的文件夹", cfg.MediaServer)
-	t.renderer = systray.AddMenuItemCheckbox("投屏接收", "让手机把视频投到本机播放", cfg.Renderer.Enabled)
+	t.server = systray.AddMenuItemCheckbox("", "", cfg.MediaServer)
+	t.renderer = systray.AddMenuItemCheckbox("", "", cfg.Renderer.Enabled)
 	systray.AddSeparator()
-	enabled, managed := t.platform.Autostart()
-	t.autostart = systray.AddMenuItemCheckbox("开机时启动", "", enabled)
-	if managed {
-		t.autostart.SetTitle("开机启动设置…")
-	}
+	enabled, _ := t.platform.Autostart()
+	t.autostart = systray.AddMenuItemCheckbox("", "", enabled)
 	systray.AddSeparator()
-	quit := systray.AddMenuItem("退出", "")
+	t.quit = systray.AddMenuItem("", "")
+	t.relabel()
 
 	go func() {
 		for {
 			select {
-			case <-open.ClickedCh:
+			case <-t.open.ClickedCh:
 				t.openSettings()
 			case <-t.server.ClickedCh:
 				t.toggleServer()
@@ -179,13 +179,30 @@ func (t *tray) onReady() {
 				t.toggle(func(c *config.Config) { c.Renderer.Enabled = !c.Renderer.Enabled })
 			case <-t.autostart.ClickedCh:
 				t.toggleAutostart()
-			case <-quit.ClickedCh:
+			case <-t.quit.ClickedCh:
 				quitTray()
 				return
 			}
 		}
 	}()
 	go t.refreshLoop()
+}
+
+// relabel sets the menu texts in the current language.
+func (t *tray) relabel() {
+	t.lang = i18n.Current()
+	t.open.SetTitle(i18n.T("打开设置", "Open settings"))
+	t.open.SetTooltip(i18n.T("在浏览器中打开设置页", "Open the settings page in your browser"))
+	t.server.SetTitle(i18n.T("媒体库共享", "Media library"))
+	t.server.SetTooltip(i18n.T("让电视、手机浏览本机共享的文件夹", "Let TVs and phones browse the folders shared from this PC"))
+	t.renderer.SetTitle(i18n.T("投屏接收", "Cast receiver"))
+	t.renderer.SetTooltip(i18n.T("让手机把视频投到本机播放", "Let phones cast videos to this PC"))
+	if _, managed := t.platform.Autostart(); managed {
+		t.autostart.SetTitle(i18n.T("开机启动设置…", "Startup settings…"))
+	} else {
+		t.autostart.SetTitle(i18n.T("开机时启动", "Start with Windows"))
+	}
+	t.quit.SetTitle(i18n.T("退出", "Quit"))
 }
 
 func (t *tray) toggleServer() {
@@ -202,7 +219,7 @@ func (t *tray) toggleServer() {
 func (t *tray) toggle(fn func(*config.Config)) {
 	err := t.ctl.Update(func(c *config.Config) error { fn(c); return nil })
 	if err != nil {
-		t.log.Error("应用设置失败", "err", err)
+		t.log.Error(i18n.T("应用设置失败", "applying settings failed"), "err", err)
 	}
 	t.refresh()
 }
@@ -214,7 +231,7 @@ func (t *tray) toggleAutostart() {
 		return
 	}
 	if err := t.platform.SetAutostart(!enabled); err != nil {
-		t.log.Error("设置开机启动失败", "err", err)
+		t.log.Error(i18n.T("设置开机启动失败", "changing startup failed"), "err", err)
 	}
 	t.refresh()
 }
@@ -229,6 +246,9 @@ func (t *tray) refreshLoop() {
 // refresh syncs the menu with the config/status, which the settings page may
 // have changed.
 func (t *tray) refresh() {
+	if i18n.Current() != t.lang {
+		t.relabel()
+	}
 	cfg := t.ctl.Config()
 	setChecked(t.server, cfg.MediaServer)
 	setChecked(t.renderer, cfg.Renderer.Enabled)
@@ -240,23 +260,26 @@ func (t *tray) refresh() {
 	var line, tip string
 	switch {
 	case st.Error != "":
-		line, tip = "⚠ 出错了，点击图标查看", "GooDLNA：出错了"
+		line = i18n.T("⚠ 出错了，点击图标查看", "⚠ Error — click the icon for details")
+		tip = i18n.T("GooDLNA：出错了", "GooDLNA: error")
 	case !st.Running && len(st.Warnings) > 0:
-		line, tip = "⚠ 未运行，点击图标查看原因", "GooDLNA：未运行"
+		line = i18n.T("⚠ 未运行，点击图标查看原因", "⚠ Not running — click the icon to see why")
+		tip = i18n.T("GooDLNA：未运行", "GooDLNA: not running")
 	case !st.Running:
-		line, tip = "未开启任何功能", "GooDLNA：未开启"
+		line = i18n.T("未开启任何功能", "Nothing turned on")
+		tip = i18n.T("GooDLNA：未开启", "GooDLNA: off")
 	default:
 		var parts []string
 		if st.Server != nil {
-			parts = append(parts, "共享中")
+			parts = append(parts, i18n.T("共享中", "sharing"))
 		}
 		if st.Renderer != nil {
-			parts = append(parts, "等待投屏")
+			parts = append(parts, i18n.T("等待投屏", "ready to cast"))
 		}
-		line = "运行中：" + joinOr(parts)
-		tip = "GooDLNA：" + joinOr(parts)
+		line = i18n.T("运行中：", "Running: ") + joinOr(parts)
+		tip = "GooDLNA" + i18n.T("：", ": ") + joinOr(parts)
 		if len(st.Warnings) > 0 {
-			line += "（有提醒）"
+			line += i18n.T("（有提醒）", " (with warnings)")
 		}
 	}
 	t.status.SetTitle(line)
@@ -276,7 +299,7 @@ func setChecked(m *systray.MenuItem, on bool) {
 
 func joinOr(parts []string) string {
 	if len(parts) == 0 {
-		return "空闲"
+		return i18n.T("空闲", "idle")
 	}
-	return strings.Join(parts, "，")
+	return strings.Join(parts, i18n.T("，", ", "))
 }
