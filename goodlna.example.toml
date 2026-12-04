@@ -1,0 +1,35 @@
+# 复制为 goodlna.toml，放在 goodlna.exe 同目录（或用 -config 指定）。
+
+# 电视上显示的名字
+name = "客厅媒体库"
+
+# HTTP 端口（设备描述、SOAP、媒体流都走这里）
+port = 8200
+
+# 共享目录，可以写多个。只有一个时，它的内容直接出现在根目录；
+# 多个时，每个目录是根下的一个文件夹。路径用单引号，免得转义反斜杠。
+[[share]]
+path = 'D:\Videos'
+name = "视频"
+
+[[share]]
+path = 'E:\Music'
+name = "音乐"
+
+# 可选：只在这些网卡上广播（网卡名或 IPv4 地址）。
+# 不写时自动选择：启用、支持组播、私有网段，并排除 TUN / 虚拟网卡。
+# interfaces = ["以太网", "192.168.6.10"]
+
+# 可选：ssdp:alive 广播间隔（秒），默认 895
+# notify_interval = 895
+
+# 投屏接收：手机上的视频 App / 相册点“投屏”，选这个名字，就在本机用 mpv 播放。
+# 需要 mpv：放在 goodlna.exe 同目录（或其 mpv 子目录）、加入 PATH，或在下面写路径。
+# 只想用投屏、不共享目录时，可以不写 [[share]]。
+[renderer]
+enabled = true
+name = "书房电脑"
+# mpv = 'C:\Tools\mpv\mpv.exe'
+fullscreen = true      # 投过来时全屏播放
+volume = 80            # 初始音量 0-100
+# mpv_args = ["--ontop"]  # 额外的 mpv 参数

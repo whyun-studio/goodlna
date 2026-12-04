@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .opt { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .opt h3 { margin: 0 0 4px; font-size: 15px; }
+  .opt p { margin: 0 0 12px; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
+  .sizes { display: flex; align-items: flex-end; gap: 14px; }
+  .sizes span { font-size: 11px; color: var(--muted-foreground); display: block; text-align: center; margin-top: 4px; }
+  .tray { display: inline-flex; align-items: center; gap: 8px; background: #202020; border-radius: 6px; padding: 6px 10px; }
+  .tray i { width: 16px; height: 16px; border-radius: 3px; background: #555; display: inline-block; }
+</style>
+</head>
+<body>
+<template id="a"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#db2777"/><rect x="10" y="13" width="44" height="31" rx="8" fill="#fff"/><circle cx="24.5" cy="25.5" r="3.2" fill="#db2777"/><circle cx="39.5" cy="25.5" r="3.2" fill="#db2777"/><path d="M23.5 32.5q8.5 7 17 0" fill="none" stroke="#db2777" stroke-width="3.6" stroke-linecap="round"/><rect x="25" y="47" width="14" height="4.5" rx="2.25" fill="#fff"/></svg></template>
+<template id="b"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#db2777"/><rect x="20" y="11" width="35" height="25" rx="4" fill="none" stroke="#fff" stroke-width="4"/><rect x="9" y="25" width="19" height="31" rx="4.5" fill="#fff" stroke="#db2777" stroke-width="3"/><rect x="13.5" y="30" width="10" height="17" rx="1.5" fill="#db2777"/><path d="M33 42l6-6M33 36h6v6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+<template id="c"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#db2777"/><circle cx="16" cy="48" r="5.5" fill="#fff"/><path d="M16 33a15 15 0 0 1 15 15M16 23a25 25 0 0 1 25 25" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="36" y="10" width="19" height="14" rx="3" fill="#fff"/></svg></template>
+<template id="d"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#4338ca"/><g transform="rotate(14 41 31)"><rect x="31" y="12" width="20" height="38" rx="5" fill="#fff"/><path d="M38 25v12l9-6z" fill="#f59e0b"/></g><path d="M9 23h13M13 32h11M9 41h13" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/></svg></template>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const opts = [
+  ["a", "A · 笑脸屏幕", "屏幕上一张笑脸，对应 good。辨识度高，16px 下仍是“脸”；不像任何现有品牌。"],
+  ["b", "B · 手机投到屏幕", "手机叠在屏幕前，加一个向上的箭头。功能一眼能看懂，但细节多，16px 下箭头会糊。"],
+  ["c", "C · 信号落到屏幕", "左下角发出信号，落到右上的小屏幕。抽象、简洁；弧线和 Wi‑Fi/投屏符号有点近。"],
+  ["d", "D · 甩出去的手机（换配色）", "倾斜的手机加速度线，表达“甩一下就投过去”。改用靛蓝底和琥珀色播放键，避开粉色同质化。"],
+];
+const grid = document.getElementById("grid");
+for (const [id, title, desc] of opts) {
+  const svg = document.getElementById(id).innerHTML;
+  const el = document.createElement("div");
+  el.className = "opt";
+  el.innerHTML = `<h3>${title}</h3><p>${desc}</p><div class="sizes">
+    <div><div style="width:96px;height:96px">${svg}</div><span>96</span></div>
+    <div><div style="width:32px;height:32px">${svg}</div><span>32</span></div>
+    <div><div style="width:16px;height:16px">${svg}</div><span>16</span></div>
+    <div><div class="tray"><i></i><div style="width:16px;height:16px">${svg}</div><i></i></div><span>托盘</span></div>
+  </div>`;
+  grid.append(el);
+}
+</script>
+</body>
+</html>

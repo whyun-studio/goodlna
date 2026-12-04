@@ -1,0 +1,8 @@
+/goodlna.exe
+/goodlna-cli.exe
+/goodlna
+/goodlna-cli
+*.exe~
+/goodlna.toml
+*.test
+/mpv/
