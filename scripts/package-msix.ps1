@@ -1,4 +1,5 @@
-# Packages dist\goodlna.exe + goodlna-cli.exe and a pinned mpv build into an
+# Packages dist\goodlna.exe (the tray app; the CLI is not packaged, see
+# packaging/AppxManifest.xml) and a pinned mpv build into an
 # MSIX for the Microsoft Store. The package is unsigned: the Store signs it
 # with the publisher certificate on submission. (To sideload it for testing,
 # sign it with a certificate whose subject equals the manifest Publisher.)
@@ -19,9 +20,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "version must be X.Y.Z, got '$
 $mpvUrl = 'https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-x86_64-20261111-git-bcde6b93cc.7z'
 $mpvSha256 = 'f259b5fd4b5c395617c948a4fadcdf55bba1c5282fb7c13e88626b3f71072baf'
 
-foreach ($f in 'goodlna.exe', 'goodlna-cli.exe') {
-  if (-not (Test-Path "$DistDir/$f")) { throw "$DistDir/$f missing: run scripts/build.ps1 first" }
-}
+if (-not (Test-Path "$DistDir/goodlna.exe")) { throw "$DistDir/goodlna.exe missing: run scripts/build.ps1 first" }
 
 # mpv: download once into dist\mpv-download, verify, extract.
 $dl = Join-Path $DistDir 'mpv-download'
@@ -43,7 +42,7 @@ if ($LASTEXITCODE) { throw 'extracting mpv failed' }
 $stage = Join-Path $DistDir 'msix'
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$stage/Assets", "$stage/mpv", "$stage/licenses" | Out-Null
-Copy-Item "$DistDir/goodlna.exe", "$DistDir/goodlna-cli.exe", LICENSE, THIRD-PARTY-NOTICES.md $stage
+Copy-Item "$DistDir/goodlna.exe", LICENSE, THIRD-PARTY-NOTICES.md $stage
 Copy-Item "$mpvX/mpv.exe" "$stage/mpv/"
 Copy-Item -Recurse packaging/licenses/mpv "$stage/licenses/"
 # Only the unqualified logos: the targetsize variants need a resources.pri.

@@ -16,7 +16,7 @@ Two programs:
 | Program | Use |
 |---|---|
 | `goodlna.exe` | Tray app. Lives in the notification area; settings open in your browser. For everyday use |
-| `goodlna-cli.exe` | Command-line build. Runs from a config file, plus debugging tools such as `discover` and `cast` |
+| `goodlna-cli.exe` | Command-line build. Runs from a config file, plus debugging tools such as `discover` and `cast`. Portable zip only; the Store version has just the tray app |
 
 ## Tray app
 
