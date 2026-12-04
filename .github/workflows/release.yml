@@ -1,0 +1,74 @@
+# Push a tag like v0.4.0 to build, package and publish a GitHub release with:
+#   GooDLNA-<version>-windows-x64.zip   portable exes (bring your own mpv)
+#   GooDLNA_<version>.0_x64.msix        Microsoft Store package (mpv included,
+#                                       unsigned: upload it in Partner Center)
+# Run it manually (workflow_dispatch) to get the files as an artifact without
+# publishing a release.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (X.Y.Z) for a test build; nothing is published'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = if ('${{ github.event_name }}' -eq 'push') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}' }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "bad version '$v' (want X.Y.Z)" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        shell: pwsh
+        run: ./scripts/build.ps1 -Version ${{ steps.v.outputs.version }}
+
+      - name: Package MSIX
+        shell: pwsh
+        run: ./scripts/package-msix.ps1 -Version ${{ steps.v.outputs.version }}
+
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          $z = "dist/zip/GooDLNA-$v-windows-x64"
+          New-Item -ItemType Directory -Force $z | Out-Null
+          Copy-Item dist/goodlna.exe, dist/goodlna-cli.exe, LICENSE, README.md, goodlna.example.toml $z
+          Compress-Archive -Path "$z/*" -DestinationPath "dist/GooDLNA-$v-windows-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GooDLNA-${{ steps.v.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/*.msix
+
+      - name: Publish release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          gh release create '${{ github.ref_name }}' --title "GooDLNA $v" --generate-notes `
+            "dist/GooDLNA-$v-windows-x64.zip" "dist/GooDLNA_$($v).0_x64.msix"

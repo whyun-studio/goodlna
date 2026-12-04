@@ -31,7 +31,8 @@ import (
 	"github.com/whyun-studio/goodlna/internal/state"
 )
 
-const version = "0.3.0"
+// version is overridden at release time: -ldflags "-X main.version=X.Y.Z".
+var version = "0.3.1"
 
 // guiBuild is set with -ldflags "-X main.guiBuild=true" for the tray build.
 var guiBuild = "false"

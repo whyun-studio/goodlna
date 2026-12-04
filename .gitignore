@@ -6,3 +6,6 @@
 /goodlna.toml
 *.test
 /mpv/
+/store_apply
+/dist/
+*.syso

@@ -152,7 +152,7 @@ goodlna-cli.exe discover -all-ifaces         # 连被判定为虚拟网卡的也
 - 缩略图、时长/分辨率等元数据（需要 ffprobe）
 - 转码、`Search`、`X_MS_MediaReceiverRegistrar`（Xbox）、三星的 `X_GetFeatureList`
 - 投屏接收的播放列表（`SetNextAVTransportURI`）
-- 设备图标、MSIX 打包
+- 设备图标
 
 ## 开发
 
@@ -162,8 +162,8 @@ goodlna-cli.exe discover -all-ifaces         # 连被判定为虚拟网卡的也
 go test ./...
 $env:GOODLNA_MPV = 'C:\path\to\mpv.exe'; go test ./internal/player   # 用真实 mpv 跑播放器集成测试
 
-go build -trimpath -ldflags="-s -w" -o goodlna-cli.exe .
-go build -trimpath -ldflags="-s -w -H windowsgui -X main.guiBuild=true" -o goodlna.exe .
+pwsh scripts/build.ps1                          # 编译两个 exe 到 dist\（含图标、版本信息）
+pwsh scripts/package-msix.ps1 -Version X.Y.Z    # 打微软商店用的 MSIX（含 mpv）
 
 go run ./cmd/genicons   # 重新生成 assets/icon.ico、商店图标
 ```
@@ -186,7 +186,11 @@ internal/dmr           投屏接收：AVTransport、RenderingControl、LastChang
 internal/player        mpv 进程管理和 JSON IPC
 internal/control       控制端：发现接收端、调用 AVTransport
 cmd/genicons           图标生成
+scripts/               编译、MSIX 打包脚本（CI 也用）
+packaging/             MSIX 清单、随包 mpv 的许可证
 ```
+
+发版流程（版本号、商店资料、打 tag）见 [AGENTS.md](AGENTS.md)。
 
 ## 许可证
 
