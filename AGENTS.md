@@ -46,11 +46,11 @@ go run ./cmd/genicons                     # 改了图标设计后重新生成 ic
    - 用 UTF-8（带 BOM）保存，保留文件原有的行和列，只改 `default` 和 `en-us` 两列。
 3. **更新 README**（如果功能、用法有变化）：`README.md`（英文）和 `README.zh-CN.md`（中文）都要改。
 4. **提交并打 tag**：`git tag vX.Y.Z && git push origin main vX.Y.Z`。
-   GitHub Actions 的 Release 工作流会测试、编译，并在 GitHub Release 上发布：
-   - `GooDLNA-X.Y.Z-windows-x64.zip`：便携版（不含 mpv）
-   - `GooDLNA_X.Y.Z.0_x64.msix`：商店包（含 mpv，未签名，商店会签名）
+   GitHub Actions 的 Release 工作流会测试、编译，并生成：
+   - `GooDLNA-X.Y.Z-windows-x64.zip`：便携版（不含 mpv），发布到 GitHub Release。
+   - `GooDLNA_X.Y.Z.0_x64.msix`：商店包（含 mpv）。它没有签名，**不放进 Release**，只在这次运行的 artifact 里；用 `gh run download <run-id> -n GooDLNA-X.Y.Z -D store_apply` 下载。
 5. **提交到微软商店**（Partner Center → GooDLNA → 新建提交）：
-   - "程序包"：上传 Release 里的 `.msix`。
+   - "程序包"：上传从 artifact 下载的 `.msix`（商店会签名）。
    - "商店一览"：导入 `store_apply` 文件夹（CSV + screenshots），或手动对照 CSV 填写。
    - 其他信息（定价、分类、年龄分级、隐私政策网址、`runFullTrust` 说明、认证备注）见 `store_apply/submission-notes.md`。
 
