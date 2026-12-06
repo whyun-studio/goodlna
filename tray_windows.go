@@ -88,7 +88,7 @@ func runTray(args []string) error {
 
 	svc := app.New(app.Options{
 		Version: version, StatePath: state.DefaultPath(), Log: log,
-		Strict: false, ServiceSession: inServiceSession(),
+		Strict: false, ServiceSession: inServiceSession(), MirrorUI: mirrorUI{},
 	})
 	defer svc.Stop()
 	ctl := settings.NewController(cfgPath, cfg, svc)

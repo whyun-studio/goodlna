@@ -20,6 +20,7 @@ type State struct {
 	UUID         string `json:"uuid"`          // MediaServer
 	RendererUUID string `json:"renderer_uuid"` // MediaRenderer
 	BootID       int    `json:"boot_id"`
+	MirrorUDID   string `json:"mirror_udid"` // screen mirroring identity (64 hex digits)
 }
 
 // DefaultPath is %APPDATA%\goodlna\state.json (or the OS equivalent).
@@ -50,6 +51,13 @@ func LoadAndBump(path string) (State, error) {
 	}
 	if st.RendererUUID == "" {
 		st.RendererUUID = NewUUID()
+	}
+	if st.MirrorUDID == "" {
+		var b [32]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			panic(err)
+		}
+		st.MirrorUDID = fmt.Sprintf("%X", b[:])
 	}
 	st.BootID++
 	if err := write(path, st); err != nil {

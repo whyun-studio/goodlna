@@ -150,6 +150,21 @@ func (m *MPV) Load(url, title string, start float64) error {
 	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
 }
 
+// LoadLive plays a live stream (screen mirroring) with buffering turned
+// down, so the picture follows the phone closely.
+func (m *MPV) LoadLive(url, title string) error {
+	opts := []string{
+		"aid=auto", "sid=auto",
+		"cache=no", "demuxer-readahead-secs=0",
+		"demuxer-lavf-o=fflags=+nobuffer",
+		"demuxer-lavf-probesize=524288", "demuxer-lavf-analyzeduration=0.5",
+		"video-latency-hacks=yes",
+		fmt.Sprintf("force-media-title=%%%d%%%s", len(title), title),
+	}
+	load := []any{"loadfile", url, "replace", -1, strings.Join(opts, ",")}
+	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
+}
+
 func (m *MPV) SetPause(p bool) error {
 	return m.do(&call{cmds: [][]any{{"set_property", "pause", p}}})
 }
