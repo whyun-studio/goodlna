@@ -41,10 +41,13 @@ type session struct {
 	p           *pake
 	controlPort int
 	hub         *hub
-	onStreaming func() // first key frame is ready for viewers
+	onStreaming func()            // first key frame is ready for viewers
+	onCrop      func(crop string) // the visible part of the picture changed; must not block
 
 	ctrl      net.Conn
 	encrypted bool
+
+	geom geometry // last picture geometry seen, touched only by mux
 
 	mu      sync.Mutex
 	closers []io.Closer
@@ -301,6 +304,8 @@ func (c *controller) handleSetParameter(m *rtspMsg) (bool, error) {
 		c.nextCSeq++
 		c.request("TEARDOWN", simpleRequest("TEARDOWN", cseq), cseq)
 		return true, nil
+	case "SEND_EVENT_CHANGE":
+		s.log.Debug("castplus: event change", "module", m.fields["module_id"], "event", m.fields["event"], "param", m.fields["param"])
 	default:
 		s.log.Debug("castplus: unknown trigger", "trigger", m.fields["his_trigger_method"])
 	}
@@ -557,6 +562,9 @@ func (s *session) mux(units <-chan *unit, done <-chan struct{}) {
 }
 
 func (s *session) emit(m *tsMuxer, u *unit, forceKey bool) {
+	if u.video {
+		s.trackGeometry(u)
+	}
 	if !u.video && !(m.audio && isADTS(u.data)) {
 		return
 	}
@@ -565,4 +573,75 @@ func (s *session) emit(m *tsMuxer, u *unit, forceKey bool) {
 		return
 	}
 	s.hub.write(m.pes(u), false)
+}
+
+// geometry is what the phone is sending: the encoded size (from the SPS)
+// and the orientation metadata from the RTP extension.
+type geometry struct {
+	width, height int
+	disp          displayInfo
+}
+
+// trackGeometry follows the phone's orientation. A new SPS size needs nothing
+// from us (mpv reconfigures, and resizes the window), but the phones seen so
+// far keep encoding a portrait frame and letterbox the landscape screen in
+// it; then the black bars are cropped away.
+func (s *session) trackGeometry(u *unit) {
+	g := s.geom
+	if u.key {
+		if nal := findSPS(u.data); nal != nil {
+			if w, h, err := spsSize(nal); err == nil {
+				g.width, g.height = w, h
+			} else {
+				s.log.Debug("castplus: cannot read SPS", "err", err)
+			}
+		}
+	}
+	if u.disp != (displayInfo{}) {
+		g.disp = u.disp
+	}
+	if g == s.geom {
+		return
+	}
+	prev := s.geom
+	s.geom = g
+	if g.width != prev.width || g.height != prev.height {
+		orient := i18n.T("竖屏", "portrait")
+		if g.width > g.height {
+			orient = i18n.T("横屏", "landscape")
+		}
+		s.log.Info(i18n.T("屏幕镜像：画面尺寸", "screen mirroring: picture size"),
+			"size", fmt.Sprintf("%dx%d", g.width, g.height), "orientation", orient)
+	}
+	if g.disp != prev.disp {
+		s.log.Debug("castplus: display info", "rotation", g.disp.rotation, "mode", g.disp.mode,
+			"size", fmt.Sprintf("%dx%d", g.disp.width, g.disp.height))
+	}
+	if c := letterboxCrop(g); c != letterboxCrop(prev) {
+		if c == "" {
+			s.log.Info(i18n.T("屏幕镜像：手机转回竖屏", "screen mirroring: phone back in portrait"))
+		} else {
+			s.log.Info(i18n.T("屏幕镜像：手机横屏，裁掉上下黑边", "screen mirroring: phone in landscape, cropping the black bars"), "crop", c)
+		}
+		if s.onCrop != nil {
+			s.onCrop(c)
+		}
+	}
+}
+
+// letterboxCrop returns the mpv video-crop for the landscape picture inside
+// a portrait frame ("" for none). The RTP extension says the phone is
+// rotated and gives its screen size; the frame keeps the portrait size, so
+// the screen is scaled to the frame's width and centered.
+func letterboxCrop(g geometry) string {
+	d := g.disp
+	if (d.rotation != 90 && d.rotation != 270) || g.width <= 0 || g.width >= g.height || d.width <= 0 || d.height <= 0 {
+		return ""
+	}
+	long, short := max(d.width, d.height), min(d.width, d.height)
+	h := g.width * short / long &^ 1
+	if h <= 0 || h >= g.height {
+		return ""
+	}
+	return fmt.Sprintf("%dx%d+0+%d", g.width, h, (g.height-h)/2&^1)
 }

@@ -31,6 +31,7 @@ type UI interface {
 // Player plays the live stream.
 type Player interface {
 	LoadLive(url, title string) error
+	SetLiveCrop(crop string) error // mpv video-crop for the current stream, "" for none
 	Stop() error
 }
 
@@ -203,6 +204,15 @@ func (s *Server) serve(ctx context.Context, a *active, conn net.Conn) {
 	}()
 
 	sess := &session{log: log, peer: peer, local: local, p: pr.pake, controlPort: pr.controlPort, hub: a.hub}
+	crops := make(chan string, 1)
+	sess.onCrop = func(c string) { // keep only the latest
+		select {
+		case <-crops:
+		default:
+		}
+		crops <- c
+	}
+	go s.applyCrops(ctx, crops)
 	sess.onStreaming = func() {
 		url := fmt.Sprintf("http://127.0.0.1:%d%s?s=%d", s.opt.HTTPPort, LivePath, a.id)
 		title := i18n.T("屏幕镜像 - ", "Screen mirroring - ") + phone
@@ -210,6 +220,12 @@ func (s *Server) serve(ctx context.Context, a *active, conn net.Conn) {
 			log.Warn(i18n.T("屏幕镜像：无法打开播放器", "screen mirroring: cannot open the player"), "err", err)
 			a.cancel()
 			return
+		}
+		// Already rotated when the stream started: send the crop again now that
+		// the player has the file (onStreaming runs on the mux goroutine, which
+		// owns sess.geom).
+		if c := letterboxCrop(sess.geom); c != "" {
+			sess.onCrop(c)
 		}
 		go s.watchViewer(ctx, a)
 	}
@@ -310,4 +326,33 @@ func hostOnly(addr string) string {
 		return addr
 	}
 	return h
+}
+
+// applyCrops hands crop changes to the player. The first one can arrive
+// before mpv has opened the stream, so failures are retried for a while.
+func (s *Server) applyCrops(ctx context.Context, crops <-chan string) {
+	for {
+		var c string
+		select {
+		case <-ctx.Done():
+			return
+		case c = <-crops:
+		}
+		for try := 0; ; try++ {
+			err := s.opt.Player.SetLiveCrop(c)
+			if err == nil {
+				break
+			}
+			if try == 20 {
+				s.opt.Log.Debug("castplus: cannot crop", "crop", c, "err", err)
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case c = <-crops: // a newer value replaces the one that failed
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
+	}
 }

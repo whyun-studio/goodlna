@@ -20,6 +20,7 @@ const (
 
 type rtpPacket struct {
 	payload []byte
+	ext     []byte // HiSight video extension payload, if any
 	typ     int
 	seq     uint16
 	marker  bool
@@ -30,6 +31,7 @@ func parseRTP(b []byte) (rtpPacket, error) {
 		return rtpPacket{}, errors.New("not RTP v2")
 	}
 	typ := int(b[1] & 0x7f)
+	var ext []byte
 	off := 12 + int(b[0]&0x0f)*4
 	if (typ != 96 && typ != 97 && typ != 98) || off >= len(b) {
 		return rtpPacket{}, fmt.Errorf("unsupported RTP type %d", typ)
@@ -40,7 +42,11 @@ func parseRTP(b []byte) (rtpPacket, error) {
 			if len(b)-off < 4 || binary.BigEndian.Uint16(b[off:])&1 == 0 {
 				return rtpPacket{}, errors.New("bad RTP extension")
 			}
-			off += 4 + int(binary.BigEndian.Uint16(b[off+2:]))
+			n := int(binary.BigEndian.Uint16(b[off+2:]))
+			if off+4+n <= len(b) {
+				ext = b[off+4 : off+4+n]
+			}
+			off += 4 + n
 		} else {
 			off++
 		}
@@ -48,7 +54,7 @@ func parseRTP(b []byte) (rtpPacket, error) {
 	if off >= len(b) {
 		return rtpPacket{}, errors.New("empty RTP payload")
 	}
-	return rtpPacket{payload: b[off:], typ: typ, seq: binary.BigEndian.Uint16(b[2:]), marker: b[1]&0x80 != 0}, nil
+	return rtpPacket{payload: b[off:], ext: ext, typ: typ, seq: binary.BigEndian.Uint16(b[2:]), marker: b[1]&0x80 != 0}, nil
 }
 
 // unit is one decrypted access unit.
@@ -56,7 +62,8 @@ type unit struct {
 	video bool
 	pts   uint64 // 90 kHz
 	data  []byte
-	key   bool // H.264 IDR
+	key   bool        // H.264 IDR
+	disp  displayInfo // video only: from the extension of the first packet
 }
 
 func readPTS(b []byte) uint64 {
@@ -81,6 +88,7 @@ type assembler struct {
 	video   bool
 	pake    *pake
 	pes     []byte
+	disp    displayInfo
 	lastSeq uint16
 	started bool
 }
@@ -100,6 +108,7 @@ func (a *assembler) push(pkt rtpPacket) (*unit, error) {
 	if startsPES(pkt.payload, a.video) {
 		a.pes = a.pes[:0]
 		a.started = true
+		a.disp, _ = parseDisplayExt(pkt.ext)
 	} else if !a.started || len(a.pes) == 0 || (pkt.seq != a.lastSeq+1 && !(a.lastSeq == 64999 && pkt.seq == 0)) {
 		// Lost the start of this PES (or a packet in it): wait for the next one.
 		a.pes = a.pes[:0]
@@ -144,7 +153,7 @@ func (a *assembler) finish() (*unit, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &unit{video: a.video, pts: readPTS(pes[9:14]), data: plain}
+	u := &unit{video: a.video, pts: readPTS(pes[9:14]), data: plain, disp: a.disp}
 	if a.video {
 		u.key = h264Types(plain)&(1<<5) != 0
 	}
@@ -192,4 +201,41 @@ func readMedia(r io.Reader, video bool, p *pake, out chan<- *unit, done <-chan s
 			}
 		}
 	}
+}
+
+// displayInfo is the picture geometry the phone puts in the video RTP
+// extension (HiSight RtpDepacketizer: identifier 0x001001, then rotation,
+// display mode and the video size).
+type displayInfo struct {
+	rotation      int // degrees
+	mode          int
+	width, height int
+}
+
+func parseDisplayExt(b []byte) (displayInfo, bool) {
+	if len(b) < 16 || len(b)%4 != 0 || b[0] != 0 || b[1] != 0x10 || b[2] != 0x01 || b[3] < 1 {
+		return displayInfo{}, false
+	}
+	var d displayInfo
+	switch b[8] & 0xf0 {
+	case 0x40:
+		d.rotation = 90
+	case 0x20:
+		d.rotation = 180
+	case 0x10:
+		d.rotation = 270
+	}
+	switch b[9] & 0xe0 {
+	case 0x20:
+		d.mode = 1
+	case 0x40:
+		d.mode = 2
+	case 0x60:
+		d.mode = 3
+	case 0x80:
+		d.mode = 4
+	}
+	d.width = int(binary.BigEndian.Uint16(b[12:]))
+	d.height = int(binary.BigEndian.Uint16(b[14:]))
+	return d, true
 }
