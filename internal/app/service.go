@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/whyun-studio/goodlna/internal/castplus"
 	"github.com/whyun-studio/goodlna/internal/config"
 	"github.com/whyun-studio/goodlna/internal/dmr"
 	"github.com/whyun-studio/goodlna/internal/dms"
@@ -37,6 +38,7 @@ type Status struct {
 	Server    *DeviceInfo   `json:"server,omitempty"`
 	Renderer  *DeviceInfo   `json:"renderer,omitempty"`
 	SelfCheck string        `json:"selfCheck"` // "pending", "ok", "failed", ""
+	Mirror    bool          `json:"mirror"`    // screen mirroring receiver is listening
 	Since     time.Time     `json:"since"`
 }
 
@@ -67,6 +69,8 @@ type Options struct {
 	Strict bool
 	// ServiceSession: we run in Windows session 0, so mpv windows are invisible.
 	ServiceSession bool
+	// MirrorUI shows the screen mirroring PIN; nil logs it only.
+	MirrorUI castplus.UI
 }
 
 // Service owns one running instance at a time.
@@ -86,6 +90,7 @@ type instance struct {
 	mpvDone chan struct{}
 
 	renderer *dmr.Renderer
+	mirror   *castplus.Server
 }
 
 func New(opt Options) *Service { return &Service{opt: opt} }
@@ -125,6 +130,9 @@ func (s *Service) stopLocked() {
 		return
 	}
 	s.run = nil
+	if r.mirror != nil {
+		r.mirror.Close()
+	}
 	if r.renderer != nil {
 		// Before byebye and before mpv is closed: phones that subscribed get
 		// STOPPED instead of being left on "casting".
@@ -246,6 +254,13 @@ func (s *Service) startLocked(cfg config.Config) error {
 			log.Warn(msg)
 			status.Warnings = append(status.Warnings, msg)
 		}
+		if cfg.Renderer.Mirror {
+			run.mirror = castplus.New(castplus.Options{
+				Name: cfg.Renderer.Name, UDID: st.MirrorUDID, Ifaces: ifaces, HTTPPort: cfg.Port,
+				Player: mpv, UI: s.opt.MirrorUI, Log: log,
+			})
+			run.mirror.Register(mux)
+		}
 	}
 	stopMPV := func() {
 		if run.mpvStop != nil {
@@ -285,6 +300,17 @@ func (s *Service) startLocked(cfg config.Config) error {
 		run.httpSrv.Close()
 		stopMPV()
 		return err
+	}
+
+	if run.mirror != nil {
+		if err := run.mirror.Start(); err != nil {
+			// Casting and the media library keep working without it.
+			log.Warn(err.Error())
+			status.Warnings = append(status.Warnings, err.Error())
+			run.mirror = nil
+		} else {
+			status.Mirror = true
+		}
 	}
 
 	status.Running = true

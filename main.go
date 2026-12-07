@@ -92,6 +92,7 @@ func runServer(args []string) error {
 	port := fs.Int("port", 0, i18n.T("HTTP 端口（覆盖配置）", "HTTP port (overrides the config)"))
 	renderer := fs.Bool("renderer", false, i18n.T("开启投屏接收（手机投屏到本机，用 mpv 播放）", "turn on casting (phones cast to this PC, played with mpv)"))
 	mpvPath := fs.String("mpv", "", i18n.T("mpv 路径（覆盖配置）", "mpv path (overrides the config)"))
+	mirror := fs.Bool("mirror", false, i18n.T("开启屏幕镜像接收（华为/荣耀手机，实验性；配对码打印在日志里）", "turn on screen mirroring (Huawei/Honor phones, experimental; the PIN is printed in the log)"))
 	verbose := fs.Bool("v", false, i18n.T("输出调试日志（每个 SSDP/HTTP/SOAP 请求）", "debug log (every SSDP/HTTP/SOAP request)"))
 	fs.Parse(args)
 
@@ -122,6 +123,9 @@ func runServer(args []string) error {
 	}
 	if *mpvPath != "" {
 		cfg.Renderer.MPV = *mpvPath
+	}
+	if *mirror {
+		cfg.Renderer.Enabled, cfg.Renderer.Mirror = true, true
 	}
 
 	svc := app.New(app.Options{

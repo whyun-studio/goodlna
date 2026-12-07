@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -70,6 +71,7 @@ func runTray(args []string) error {
 		return i18n.E("无法创建日志文件: %w", "cannot create the log file: %w", err)
 	}
 	defer closer.Close()
+	captureCrashes(filepath.Join(filepath.Dir(logPath), "crash.log"))
 	log.Info(i18n.T("GooDLNA 启动", "GooDLNA starting"), "version", version, "config", cfgPath)
 
 	cfg, found, err := config.Load(cfgPath)
@@ -88,7 +90,7 @@ func runTray(args []string) error {
 
 	svc := app.New(app.Options{
 		Version: version, StatePath: state.DefaultPath(), Log: log,
-		Strict: false, ServiceSession: inServiceSession(),
+		Strict: false, ServiceSession: inServiceSession(), MirrorUI: mirrorUI{},
 	})
 	defer svc.Stop()
 	ctl := settings.NewController(cfgPath, cfg, svc)
@@ -302,4 +304,15 @@ func joinOr(parts []string) string {
 		return i18n.T("空闲", "idle")
 	}
 	return strings.Join(parts, i18n.T("，", ", "))
+}
+
+// captureCrashes appends fatal errors (an unrecovered panic in any goroutine)
+// to path: the tray build has no console, so they would otherwise vanish.
+func captureCrashes(path string) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close() // SetCrashOutput keeps its own duplicate
+	debug.SetCrashOutput(f, debug.CrashOptions{})
 }

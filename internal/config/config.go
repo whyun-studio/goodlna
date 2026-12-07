@@ -40,6 +40,9 @@ type Renderer struct {
 	Fullscreen bool     `toml:"fullscreen"` // open the player full screen
 	Volume     int      `toml:"volume"`     // initial volume 0-100
 	MPVArgs    []string `toml:"mpv_args"`   // extra mpv arguments
+	// Mirror receives screen mirroring from Huawei/Honor phones (Cast+).
+	// Experimental, off by default.
+	Mirror bool `toml:"mirror"`
 }
 
 // Default returns the built-in defaults.

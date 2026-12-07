@@ -143,11 +143,37 @@ func (m *MPV) Load(url, title string, start float64) error {
 	}
 	if title != "" {
 		// %N% quotes a value of N bytes, so commas in the title are safe.
-		opts = append(opts, fmt.Sprintf("force-media-title=%%%d%%%s", len(title), title))
+		opts = append(opts, "force-media-title="+mpvQuote(title))
 	}
 	// index -1 = append position, ignored for replace (mpv >= 0.38)
 	load := []any{"loadfile", url, "replace", -1, strings.Join(opts, ",")}
 	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
+}
+
+// LoadLive plays a live stream (screen mirroring) with buffering turned
+// down, so the picture follows the phone closely.
+func (m *MPV) LoadLive(url, title string) error {
+	opts := []string{
+		"aid=auto", "sid=auto",
+		"cache=no", "demuxer-readahead-secs=0",
+		"demuxer-lavf-o=fflags=+nobuffer",
+		"demuxer-lavf-probesize=524288", "demuxer-lavf-analyzeduration=0.5",
+		"video-latency-hacks=yes",
+		// The phone re-encodes when it rotates: resize the window to the new
+		// shape, but keep it on screen (a portrait phone is 2340 px tall).
+		"auto-window-resize=yes",
+		"autofit-larger=" + mpvQuote("90%x90%"),
+		"force-media-title=" + mpvQuote(title),
+	}
+	load := []any{"loadfile", url, "replace", -1, strings.Join(opts, ",")}
+	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
+}
+
+// SetLiveCrop crops the current stream (screen mirroring: a landscape phone
+// letterboxed in a portrait frame). It is file-local, so the next file
+// plays uncropped.
+func (m *MPV) SetLiveCrop(crop string) error {
+	return m.do(&call{cmds: [][]any{{"set_property", "file-local-options/video-crop", crop}}})
 }
 
 func (m *MPV) SetPause(p bool) error {
@@ -438,4 +464,10 @@ func (p *process) kill() {
 		p.cmd.Process.Kill()
 		<-p.exited
 	}
+}
+
+// mpvQuote protects a loadfile option value that may contain commas or
+// percent signs: %N% says the next N bytes are the value.
+func mpvQuote(v string) string {
+	return fmt.Sprintf("%%%d%%%s", len(v), v)
 }
