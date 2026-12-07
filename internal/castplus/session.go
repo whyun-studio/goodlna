@@ -48,7 +48,8 @@ type session struct {
 
 	mu      sync.Mutex
 	closers []io.Closer
-	failed  chan error // fatal errors from helper goroutines
+	held    map[int]net.Listener // reserved media ports, released right before their dial
+	failed  chan error           // fatal errors from helper goroutines
 }
 
 func (s *session) track(c io.Closer) {
@@ -74,6 +75,9 @@ func (s *session) fail(err error) {
 }
 
 func (s *session) dial(localPort, remotePort int, timeout time.Duration) (net.Conn, error) {
+	if localPort != 0 {
+		s.release(localPort)
+	}
 	d := net.Dialer{Timeout: timeout, LocalAddr: &net.TCPAddr{IP: s.local, Port: localPort}}
 	c, err := d.Dial("tcp4", net.JoinHostPort(s.peer.String(), strconv.Itoa(remotePort)))
 	if err != nil {
@@ -278,7 +282,7 @@ func (c *controller) handleSetParameter(m *rtspMsg) (bool, error) {
 		if c.setupSent {
 			return false, nil
 		}
-		port, err := reserveMediaPorts(s.local, c.devType == dualMediaDevice)
+		port, err := s.reserveMediaPorts(c.devType == dualMediaDevice)
 		if err != nil {
 			return false, err
 		}
@@ -339,27 +343,48 @@ func (c *controller) handleResponse(m *rtspMsg) error {
 	return nil
 }
 
-// reserveMediaPorts finds a free local port N (and N+1 for audio). The
-// SETUP request announces N before the connections are made.
-func reserveMediaPorts(local net.IP, dual bool) (int, error) {
+// reserveMediaPorts picks a local port (and the next one for audio when
+// dual) for the media connections, which SETUP announces before they are
+// made, and keeps them bound until they are
+// dialed. Releasing them early lets another connection take them: on
+// machines whose dynamic port range is low, the RTCP dial (local port 0)
+// was handed exactly the audio port.
+func (s *session) reserveMediaPorts(dual bool) (int, error) {
 	for range 16 {
-		l, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: local})
+		l, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: s.local})
 		if err != nil {
 			return 0, err
 		}
 		port := l.Addr().(*net.TCPAddr).Port
-		if !dual {
-			l.Close()
-			return port, nil
+		held := map[int]net.Listener{port: l}
+		if dual {
+			l2, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: s.local, Port: port + 1})
+			if err != nil {
+				l.Close()
+				continue
+			}
+			held[port+1] = l2
 		}
-		l2, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: local, Port: port + 1})
-		l.Close()
-		if err == nil {
-			l2.Close()
-			return port, nil
+		s.mu.Lock()
+		s.held = held
+		for _, l := range held {
+			s.closers = append(s.closers, l)
 		}
+		s.mu.Unlock()
+		return port, nil
 	}
 	return 0, errors.New("no adjacent free TCP ports for video and audio")
+}
+
+// release frees a reserved port so it can be bound for a dial.
+func (s *session) release(port int) {
+	s.mu.Lock()
+	l := s.held[port]
+	delete(s.held, port)
+	s.mu.Unlock()
+	if l != nil {
+		l.Close()
+	}
 }
 
 func (s *session) connectMedia(localPort, serverPort, rtcpPort, rcPort int, dual bool) error {
