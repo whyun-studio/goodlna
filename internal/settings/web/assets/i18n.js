@@ -42,6 +42,7 @@ const MESSAGES = {
     copyFailed: "复制失败，请手动选中命令复制",
     quitConfirm: "退出后，电视和手机将找不到这台电脑。确定退出 GooDLNA？",
     quitDone: "GooDLNA 已退出，可以关闭这个页面。",
+    milliseconds: "{n} 毫秒",
   },
   en: {
     // static texts (index.html)
@@ -71,6 +72,9 @@ const MESSAGES = {
     rendererName: "Name shown in the phone's cast list",
     fullscreen: "Play full screen",
     volume: "Initial volume",
+    mirror: "Receive screen mirroring from Huawei/Honor phones (experimental)",
+    mirrorBuffer: "Screen mirroring buffer",
+    mirrorBufferHint: "Larger rides out Wi-Fi hiccups better, but the picture and sound arrive this much later; 0 is the lowest latency, 400 ms is recommended.",
     mpvPath: "mpv path",
     mpvPathHint: "(leave empty to find it automatically)",
     auto: "Automatic",
@@ -122,6 +126,7 @@ const MESSAGES = {
     copyFailed: "Could not copy; select the commands and copy them by hand",
     quitConfirm: "After quitting, TVs and phones can no longer find this PC. Quit GooDLNA?",
     quitDone: "GooDLNA has quit. You can close this page.",
+    milliseconds: "{n} ms",
   },
 };
 

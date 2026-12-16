@@ -38,12 +38,13 @@ go run ./cmd/genicons                     # 改了图标设计后重新生成 ic
 每次发版都按下面的顺序做，**每次都要更新商店资料 CSV**。
 
 1. **改版本号**：`main.go` 里的 `var version = "X.Y.Z"`。
-2. **更新商店资料 CSV**：`store_apply/listingData-9PB983DTCKQV-*.csv`。这个目录被 `.gitignore` 排除，只在维护者本机，不进仓库。
-   - CSV 有两列内容：`default` 是中文，`en-us` 是英文。下面每一项两列都要改。
-   - 必改：`ReleaseNotes`（本版更新内容，各 1500 字以内）。
+2. **更新商店资料 CSV**：`store_apply/goodlna-store-listing/listingData-9PB983DTCKQV-*.csv`。`store_apply` 被 `.gitignore` 排除，只在维护者本机，不进仓库。格式参照 Partner Center 导出的模板：
+   - 列是 `Field,ID,Type (类型),default,zh-cn,en-us`：`zh-cn` 写中文，`en-us` 写英文，`default` 留空。不要改行和前三列。
+   - 每次都要改 `ReleaseNotes`，写本版的变化。
    - 功能有变化时同步改：`Description`、`Feature1`–`Feature20`、`ShortDescription`、`SearchTerm1`–`SearchTerm7`。
-   - 界面有变化时重新截图，中文截图放进 `store_apply/screenshots/`，英文截图放进 `store_apply/screenshots/en-us/`，并更新 `DesktopScreenshot*` 和 `DesktopScreenshotCaption*`。截图要用演示数据，不能出现真实主机名、用户名、IP。
-   - 用 UTF-8（带 BOM）保存，保留文件原有的行和列，只改 `default` 和 `en-us` 两列。
+   - 界面有变化时重新截图（中文放 `store_apply/screenshots/`，英文放 `store_apply/screenshots/en-us/`，用演示数据，不能出现真实主机名、用户名、IP），再运行 `store_apply/src/render.ps1`：它渲染商店徽标并把截图拷到 `goodlna-store-listing/images/`。
+   - CSV 里的图片路径要带文件夹名前缀：`goodlna-store-listing/images/...`；`goodlna-store-listing` 文件夹里只能放 CSV 和图片。
+   - 用 UTF-8（带 BOM）、LF 换行保存。
 3. **更新 README**（如果功能、用法有变化）：`README.md`（英文）和 `README.zh-CN.md`（中文）都要改。
 4. **提交并打 tag**：`git tag vX.Y.Z && git push origin main vX.Y.Z`。
    GitHub Actions 的 Release 工作流会测试、编译，并生成：
@@ -51,7 +52,7 @@ go run ./cmd/genicons                     # 改了图标设计后重新生成 ic
    - `GooDLNA_X.Y.Z.0_x64.msix`：商店包（含 mpv，只有托盘版；命令行版作为第二个应用需要 `AppListEntry="none"`，商店会当成"无外设应用"拒收）。它没有签名，**不放进 Release**，只在这次运行的 artifact 里；用 `gh run download <run-id> -n GooDLNA-X.Y.Z -D store_apply` 下载。
 5. **提交到微软商店**（Partner Center → GooDLNA → 新建提交）：
    - "程序包"：上传从 artifact 下载的 `.msix`（商店会签名）。
-   - "商店一览"：导入 `store_apply` 文件夹（CSV + screenshots），或手动对照 CSV 填写。
+   - "商店一览"：先上传程序包（语言来自程序包），再用「导入列表 › 导入文件夹」选择 `store_apply/goodlna-store-listing`。
    - 其他信息（定价、分类、年龄分级、隐私政策网址、`runFullTrust` 说明、认证备注）见 `store_apply/submission-notes.md`。
 
 ### 商店包标识（来自 Partner Center，不能改）

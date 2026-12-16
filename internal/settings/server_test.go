@@ -156,7 +156,7 @@ func TestStateAndConfig(t *testing.T) {
 	share := t.TempDir()
 	body := `{"mediaServer":false,"name":" 客厅 ","port":18200,
 		"shares":[{"path":" ` + jsonEsc(share) + ` ","name":"视频"},{"path":"` + jsonEsc(strings.ToUpper(share)) + `"},{"path":""}],
-		"renderer":{"enabled":false,"name":"书房","fullscreen":false,"volume":150,"mpv":""}}`
+		"renderer":{"enabled":false,"name":"书房","fullscreen":false,"volume":150,"mpv":"","mirror":true,"mirrorBufferMs":5000}}`
 	res, out = apiReq(t, s, ts, "PUT", "/api/config", body)
 	if res.StatusCode != 200 || out["error"] != nil {
 		t.Fatalf("put: %d %v", res.StatusCode, out)
@@ -166,7 +166,8 @@ func TestStateAndConfig(t *testing.T) {
 		t.Fatalf("load: %v %v", found, err)
 	}
 	if saved.Name != "客厅" || saved.Port != 18200 || saved.MediaServer || len(saved.Shares) != 1 ||
-		saved.Shares[0].Name != "视频" || saved.Renderer.Name != "书房" || saved.Renderer.Volume != 100 {
+		saved.Shares[0].Name != "视频" || saved.Renderer.Name != "书房" || saved.Renderer.Volume != 100 ||
+		!saved.Renderer.Mirror || saved.Renderer.MirrorBufferMS != 2000 {
 		t.Fatalf("saved: %+v", saved)
 	}
 	if saved.NotifyInterval != 895 {
