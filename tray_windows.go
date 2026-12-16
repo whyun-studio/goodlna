@@ -72,6 +72,7 @@ func runTray(args []string) error {
 	}
 	defer closer.Close()
 	captureCrashes(filepath.Join(filepath.Dir(logPath), "crash.log"))
+	raisePriority()
 	log.Info(i18n.T("GooDLNA 启动", "GooDLNA starting"), "version", version, "config", cfgPath)
 
 	cfg, found, err := config.Load(cfgPath)

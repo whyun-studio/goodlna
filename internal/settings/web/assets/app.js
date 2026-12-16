@@ -91,9 +91,16 @@ function fillForm(cfg, status) {
   $("volume").value = cfg.renderer.volume;
   $("volume-out").textContent = cfg.renderer.volume;
   $("mpv").value = cfg.renderer.mpv;
+  $("mirror").checked = cfg.renderer.mirror;
+  $("mirrorBuffer").value = cfg.renderer.mirrorBufferMs;
+  showMirrorBuffer();
   $("port").value = cfg.port;
   $("language").value = cfg.language || "";
   setDirty(false);
+}
+
+function showMirrorBuffer() {
+  $("mirrorBuffer-out").textContent = t("milliseconds", { n: $("mirrorBuffer").value });
 }
 
 function readForm() {
@@ -113,6 +120,8 @@ function readForm() {
       fullscreen: $("fullscreen").checked,
       volume: Number($("volume").value),
       mpv: $("mpv").value.trim(),
+      mirror: $("mirror").checked,
+      mirrorBufferMs: Number($("mirrorBuffer").value),
     },
   };
 }
@@ -222,6 +231,7 @@ async function pollLogs() {
 $("settings").addEventListener("input", (e) => {
   if (e.target.id === "manual-path" || e.target.id === "autostart") return;
   if (e.target.id === "volume") $("volume-out").textContent = e.target.value;
+  if (e.target.id === "mirrorBuffer") showMirrorBuffer();
   setDirty(true);
 });
 

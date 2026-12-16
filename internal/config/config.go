@@ -43,6 +43,10 @@ type Renderer struct {
 	// Mirror receives screen mirroring from Huawei/Honor phones (Cast+).
 	// Experimental, off by default.
 	Mirror bool `toml:"mirror"`
+	// MirrorBufferMS delays mirrored playback by this many milliseconds to
+	// ride out Wi-Fi pauses shorter than it (they freeze the picture and cut
+	// the sound otherwise). 0 gives the lowest latency.
+	MirrorBufferMS int `toml:"mirror_buffer_ms"`
 }
 
 // Default returns the built-in defaults.
@@ -56,7 +60,7 @@ func Default() Config {
 	return Config{
 		MediaServer: true,
 		Name:        name, Port: 8200, NotifyInterval: 895,
-		Renderer: Renderer{Name: rname, Fullscreen: true, Volume: 80},
+		Renderer: Renderer{Name: rname, Fullscreen: true, Volume: 80, MirrorBufferMS: 400},
 	}
 }
 

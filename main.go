@@ -97,6 +97,7 @@ func runServer(args []string) error {
 	fs.Parse(args)
 
 	log := newLogger(*verbose)
+	raisePriority()
 	cfg, found, err := config.Load(*cfgPath)
 	if err != nil {
 		return err

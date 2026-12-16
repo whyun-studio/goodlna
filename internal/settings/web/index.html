@@ -86,6 +86,12 @@
         <span><span data-i18n="mpvPath">mpv 路径</span> <span class="muted" data-i18n="mpvPathHint">（留空自动查找）</span></span>
         <input type="text" id="mpv" placeholder="自动" data-i18n-placeholder="auto" autocomplete="off">
       </label>
+      <label class="switch"><input type="checkbox" id="mirror"><span data-i18n="mirror">接收华为/荣耀手机的屏幕镜像（实验性）</span></label>
+      <label class="field">
+        <span><span data-i18n="mirrorBuffer">屏幕镜像缓冲</span> <output id="mirrorBuffer-out" for="mirrorBuffer"></output></span>
+        <input type="range" id="mirrorBuffer" min="0" max="2000" step="100" aria-describedby="mirrorBuffer-hint">
+        <span id="mirrorBuffer-hint" class="muted" data-i18n="mirrorBufferHint">越大越不容易因 Wi-Fi 波动卡顿，但画面和声音会晚这么多；0 为最低延迟，推荐 400 毫秒。</span>
+      </label>
     </section>
 
     <section class="card" aria-labelledby="h-advanced">

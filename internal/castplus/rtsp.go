@@ -127,12 +127,18 @@ func optionsRequest(cseq int) string {
 	return fmt.Sprintf("OPTIONS * RTSP/1.0\r\nDate: %s\r\nCseq: %d\r\nRequire: hisight%s\r\n\r\n", rtspDate(time.Now()), cseq, hisightVersion)
 }
 
-// Capabilities answered to GET_PARAMETER. The reference probe answered
-// "none" for the formats and the phone still chose 1080p H.264 + AAC; the
-// parameters without a value are acknowledged by omission, as it did.
+// sinkVideoFormat is the screen the sink declares, in the field order of
+// Huawei's sink (HiSight-RTSPEncap) and with its defaults: H.264, 30 fps,
+// GOP 30, 1920x1080. With "none" mirroring still works, but the phone's
+// computer mode then lays its desktop out on the phone's own portrait panel
+// size; it sizes that desktop from the declared screen.
+const sinkVideoFormat = "codecs 1;fps 30;gop 30;bitrate 0;vbr-min 0;vbr-max 0;dpi 0;scr-w 1920;scr-h 1080;width 1920;height 1080"
+
+// Capabilities answered to GET_PARAMETER; the parameters without a value
+// are acknowledged by omission, as the reference receiver does.
 var sinkParameters = []struct{ name, value string }{
 	{"his_version", hisightVersion},
-	{"his_video_formats", "none"},
+	{"his_video_formats", sinkVideoFormat},
 	{"his_audio_codecs", "none"},
 	{"his_feature", "input_feature_set=;"},
 }

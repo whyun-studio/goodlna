@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,9 +74,10 @@ type MPV struct {
 }
 
 type call struct {
-	spawn bool    // start mpv if it is not running
-	cmds  [][]any // commands, sent in order
-	apply func()  // updates desired state when mpv is not running
+	spawn bool             // start mpv if it is not running
+	cmds  [][]any          // commands, sent in order
+	apply func()           // updates desired state when mpv is not running
+	out   *json.RawMessage // receives the last command's data, if set
 	reply chan error
 }
 
@@ -156,12 +158,39 @@ func (m *MPV) LoadLive(url, title string) error {
 	opts := []string{
 		"aid=auto", "sid=auto",
 		"cache=no", "demuxer-readahead-secs=0",
+		"stream-buffer-size=4k", // the default 128 KiB holds a quarter second
+		// No "buffering" pause when a stream runs dry: a phone showing a still
+		// screen sends no frames for seconds, and the pause (then waiting for
+		// cache-pause-wait seconds of data) added that much delay each time.
+		"cache-pause=no",
 		"demuxer-lavf-o=fflags=+nobuffer",
 		"demuxer-lavf-probesize=524288", "demuxer-lavf-analyzeduration=0.5",
 		"video-latency-hacks=yes",
+		// Show each frame as soon as it is decoded; the phone already paces
+		// them. Timing them to the audio clock instead (video-sync=audio)
+		// made mpv judge nearly every frame late and drop it on a live
+		// stream. castplus keeps the sound in step with the picture by
+		// adjusting the speed, which with untimed only affects the sound.
+		"untimed=yes", "video-sync=desync",
+		// Positions in stream time, which LiveAudioPosition compares with the
+		// phone's clock.
+		"rebase-start-time=no",
+		// Frame threading holds back a frame per thread. Software decoding:
+		// with d3d11va the picture stalled for seconds at a time on a live
+		// stream and drifted away from the sound; 1080p H.264 on one thread
+		// is light work for the CPU.
+		"vd-lavc-threads=1", "hwdec=no",
+		// Cheap scaling. mpv's default (lanczos) could not keep up with 30 fps
+		// when filling a 4K screen from a laptop's integrated GPU: about 26 fps
+		// were shown, untimed playback never drops the rest, and the picture
+		// fell behind until castplus reopened the stream, every 15 s.
+		"scale=bilinear", "dscale=bilinear", "cscale=bilinear", "correct-downscaling=no",
+		"audio-buffer=0.1",
+		"speed=1", // SetLiveSpeed raises it to drain a backlog
 		// The phone re-encodes when it rotates: resize the window to the new
 		// shape, but keep it on screen (a portrait phone is 2340 px tall).
-		"auto-window-resize=yes",
+		// A maximized or full-screen window is left as it is.
+		"auto-window-resize=" + yesNo(!m.windowFilled()),
 		"autofit-larger=" + mpvQuote("90%x90%"),
 		"force-media-title=" + mpvQuote(title),
 	}
@@ -169,11 +198,79 @@ func (m *MPV) LoadLive(url, title string) error {
 	return m.do(&call{spawn: true, cmds: [][]any{load, {"set_property", "pause", false}}})
 }
 
+// LiveAudioPosition returns where audio playback of the live stream is, in
+// stream time (LoadLive turns off rebasing it to 0). The audio position,
+// unlike time-pos, keeps moving while the picture has no new frames (a phone
+// showing a still screen sends none).
+func (m *MPV) LiveAudioPosition() (float64, error) {
+	data, err := m.Get("audio-pts")
+	if err != nil {
+		return 0, err
+	}
+	var pos float64
+	if err := json.Unmarshal(data, &pos); err != nil {
+		return 0, errors.New("mpv is not playing audio")
+	}
+	return pos, nil
+}
+
+// LiveVideoPosition returns the timestamp of the frame on screen, in the
+// same time base as LiveAudioPosition. It stands still while no new frames
+// arrive.
+func (m *MPV) LiveVideoPosition() (float64, error) {
+	data, err := m.Get("time-pos")
+	if err != nil {
+		return 0, err
+	}
+	var pos float64
+	if err := json.Unmarshal(data, &pos); err != nil {
+		return 0, errors.New("mpv is not playing")
+	}
+	return pos, nil
+}
+
+// Get reads an mpv property. It does not start mpv.
+func (m *MPV) Get(name string) (json.RawMessage, error) {
+	var data json.RawMessage
+	if err := m.do(&call{cmds: [][]any{{"get_property", name}}, out: &data}); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// SetLiveSpeed changes the playback speed of the current file only.
+func (m *MPV) SetLiveSpeed(speed float64) error {
+	return m.do(&call{cmds: [][]any{{"set_property", "file-local-options/speed", speed}}})
+}
+
 // SetLiveCrop crops the current stream (screen mirroring: a landscape phone
 // letterboxed in a portrait frame). It is file-local, so the next file
 // plays uncropped.
 func (m *MPV) SetLiveCrop(crop string) error {
-	return m.do(&call{cmds: [][]any{{"set_property", "file-local-options/video-crop", crop}}})
+	// A new crop is a new picture size: like LoadLive, resize the window
+	// unless the user maximized it or made it full screen since.
+	return m.do(&call{cmds: [][]any{
+		{"set_property", "file-local-options/auto-window-resize", !m.windowFilled()},
+		{"set_property", "file-local-options/video-crop", crop},
+	}})
+}
+
+// windowFilled reports whether mpv's window is maximized or full screen
+// (false when mpv is not running).
+func (m *MPV) windowFilled() bool {
+	for _, p := range []string{"fullscreen", "window-maximized"} {
+		if data, err := m.Get(p); err == nil && string(data) == "true" {
+			return true
+		}
+	}
+	return false
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 func (m *MPV) SetPause(p bool) error {
@@ -258,10 +355,14 @@ func (m *MPV) Run(stop <-chan struct{}) {
 				}
 			}
 			var err error
+			var data json.RawMessage
 			for _, cmd := range c.cmds {
-				if _, err = p.command(cmd...); err != nil {
+				if data, err = p.command(cmd...); err != nil {
 					break
 				}
+			}
+			if c.out != nil && err == nil {
+				*c.out = data
 			}
 			var ioErr *ipcError
 			if errors.As(err, &ioErr) {
@@ -352,6 +453,11 @@ func (m *MPV) spawn() (*process, error) {
 		"--script-opts-append=osc-audio_track_mbtn_mid_command=",
 		"--script-opts-append=osc-audio_track_wheel_down_command=",
 		"--script-opts-append=osc-audio_track_wheel_up_command=",
+	}
+	if runtime.GOOS == "windows" {
+		// A busy PC would otherwise hold up the picture; mpv inherits a low
+		// priority when goodlna was started with one (Task Scheduler).
+		args = append(args, "--priority=abovenormal")
 	}
 	args = append(args, m.opt.Args...)
 	cmd := exec.Command(m.opt.Path, args...)

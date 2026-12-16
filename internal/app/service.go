@@ -258,6 +258,7 @@ func (s *Service) startLocked(cfg config.Config) error {
 			run.mirror = castplus.New(castplus.Options{
 				Name: cfg.Renderer.Name, UDID: st.MirrorUDID, Ifaces: ifaces, HTTPPort: cfg.Port,
 				Player: mpv, UI: s.opt.MirrorUI, Log: log,
+				Buffer: time.Duration(max(0, cfg.Renderer.MirrorBufferMS)) * time.Millisecond,
 			})
 			run.mirror.Register(mux)
 		}

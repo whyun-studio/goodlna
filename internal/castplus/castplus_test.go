@@ -208,7 +208,7 @@ func TestRTSPQuirks(t *testing.T) {
 	// GET_PARAMETER asks for names in its body.
 	m, _ = parseRTSP([]byte("GET_PARAMETER rtsp://localhost/hisight1.1 RTSP/1.0\r\nCSeq: 3\r\nContent-Type: text/parameters\r\nContent-Length: 30\r\n\r\nhis_version\r\nhis_video_formats\r\nhis_vtp\r\n"))
 	r := getParameterReply(m)
-	if !strings.Contains(r, "his_version: 1.1\r\n") || !strings.Contains(r, "his_video_formats: none\r\n") || strings.Contains(r, "his_vtp") {
+	if !strings.Contains(r, "his_version: 1.1\r\n") || !strings.Contains(r, "his_video_formats: "+sinkVideoFormat+"\r\n") || strings.Contains(r, "his_vtp") {
 		t.Fatalf("reply %q", r)
 	}
 	if deviceType("device_type 7;subtype 0;") != 7 {

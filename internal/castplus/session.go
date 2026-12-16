@@ -22,8 +22,7 @@ const (
 	rtcpTimeout       = 2 * time.Second
 	keepAliveInterval = 10 * time.Second
 	negotiateTimeout  = 30 * time.Second
-	startWaitAudio    = time.Second // after the first key frame, how long to wait to learn the audio codec
-	dualMediaDevice   = 7           // his_device_type: video and audio on separate TCP connections
+	dualMediaDevice   = 7 // his_device_type: video and audio on separate TCP connections
 )
 
 const (
@@ -47,7 +46,12 @@ type session struct {
 	ctrl      net.Conn
 	encrypted bool
 
-	geom geometry // last picture geometry seen, touched only by mux
+	geom  geometry   // last picture geometry seen, touched only by mux
+	aud   audioTrack // touched only by mux
+	clock mediaClock
+	// buffer is the jitter buffer delay (0: none); latency is measured
+	// against the phone's clock minus it.
+	buffer time.Duration
 
 	mu      sync.Mutex
 	closers []io.Closer
@@ -493,82 +497,81 @@ func (s *session) startRTCP(port int) {
 
 func isADTS(b []byte) bool { return len(b) > 7 && b[0] == 0xff && b[1]&0xf6 == 0xf0 }
 
-// mux turns units into TS. It starts at the first key frame, waiting up to
-// startWaitAudio for an audio unit to decide whether the PMT lists audio.
+// mux turns units into TS, starting at the first key frame. The PMT lists
+// AAC audio unless the phone's first audio frame says otherwise: silence
+// fills in until the phone sends any, so there is no need to wait for it.
+// Units pass through the jitter buffer (see jitter.go) on the way.
 func (s *session) mux(units <-chan *unit, done <-chan struct{}) {
 	var (
-		m          *tsMuxer
-		queue      []*unit
-		audioSeen  bool
-		audioOK    bool
-		decide     <-chan time.Time
-		warnedSize bool
+		m         *tsMuxer
+		began     time.Time
+		audioOK   = true
+		audioSeen bool
+		jq        = jitterQueue{delay: s.buffer}
 	)
-	begin := func() {
-		m = newTSMuxer(audioOK)
-		first := true
-		for _, u := range queue {
-			s.emit(m, u, first)
-			first = false
+	tick := time.NewTicker(silenceTick)
+	defer tick.Stop()
+	release := time.NewTimer(time.Hour)
+	defer release.Stop()
+	out := func(u *unit, now time.Time) {
+		if m == nil {
+			if !u.video || !u.key {
+				return
+			}
+			m, began = newTSMuxer(audioOK), now
+			s.emit(m, u, true, now)
+			s.onStreaming()
+			return
 		}
-		queue = nil
-		decide = nil
-		s.onStreaming()
+		s.emit(m, u, false, now)
 	}
 	for {
+		for now := time.Now(); ; {
+			wait, ok := jq.due(&s.clock, now)
+			if !ok {
+				break
+			}
+			if wait > 0 {
+				release.Reset(wait)
+				break
+			}
+			out(jq.pop(), now)
+		}
 		select {
 		case <-done:
 			return
-		case <-decide:
-			begin()
+		case <-release.C:
+		case now := <-tick.C:
+			if m != nil {
+				s.fillSilence(m, began, now)
+			}
 		case u := <-units:
+			now := time.Now()
+			s.clock.observe(u.pts, now)
 			if !u.video && !audioSeen {
 				audioSeen = true
-				audioOK = isADTS(u.data)
-				if audioOK {
+				if isADTS(u.data) {
 					s.log.Debug("castplus: audio is AAC (ADTS)")
 				} else {
 					s.log.Warn(i18n.T("屏幕镜像：无法识别的音频格式，只播放画面", "screen mirroring: unrecognized audio format, playing video only"),
 						"prefix", fmt.Sprintf("% x", u.data[:min(len(u.data), 8)]))
+					if m == nil {
+						audioOK = false
+					}
 				}
 			}
-			if m != nil {
-				s.emit(m, u, false)
-				continue
-			}
-			if u.video && u.key && len(queue) == 0 {
-				queue = append(queue, u)
-				if audioSeen {
-					begin()
-				} else {
-					decide = time.After(startWaitAudio)
-				}
-				continue
-			}
-			if len(queue) > 0 {
-				if audioSeen && decide != nil {
-					queue = append(queue, u)
-					begin()
-					continue
-				}
-				if len(queue) < 256 {
-					queue = append(queue, u)
-				} else if !warnedSize {
-					warnedSize = true
-				}
-			}
+			jq.push(u, now)
 		}
 	}
 }
 
-func (s *session) emit(m *tsMuxer, u *unit, forceKey bool) {
-	if u.video {
-		s.trackGeometry(u)
-	}
-	if !u.video && !(m.audio && isADTS(u.data)) {
+func (s *session) emit(m *tsMuxer, u *unit, forceKey bool, now time.Time) {
+	if !u.video {
+		s.emitAudio(m, u, now)
 		return
 	}
-	if u.video && (u.key || forceKey) {
+	s.trackGeometry(u)
+	if u.key || forceKey {
 		s.hub.write(append(m.psi(), m.pes(u)...), true)
 		return
 	}

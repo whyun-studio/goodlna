@@ -31,7 +31,10 @@ type UI interface {
 // Player plays the live stream.
 type Player interface {
 	LoadLive(url, title string) error
-	SetLiveCrop(crop string) error // mpv video-crop for the current stream, "" for none
+	SetLiveCrop(crop string) error       // mpv video-crop for the current stream, "" for none
+	LiveAudioPosition() (float64, error) // audio playback position, seconds of stream time (not rebased)
+	LiveVideoPosition() (float64, error) // timestamp of the frame on screen, same time base
+	SetLiveSpeed(speed float64) error
 	Stop() error
 }
 
@@ -43,6 +46,9 @@ type Options struct {
 	Player   Player
 	UI       UI // nil: the PIN is only logged
 	Log      *slog.Logger
+	// Buffer is the jitter buffer delay: smooths over Wi-Fi pauses shorter
+	// than it, and adds that much latency. 0: none.
+	Buffer time.Duration
 }
 
 // LivePath is the loopback URL path mpv reads.
@@ -203,9 +209,16 @@ func (s *Server) serve(ctx context.Context, a *active, conn net.Conn) {
 		}
 	}()
 
-	sess := &session{log: log, peer: peer, local: local, p: pr.pake, controlPort: pr.controlPort, hub: a.hub}
+	sess := &session{log: log, peer: peer, local: local, p: pr.pake, controlPort: pr.controlPort, hub: a.hub, buffer: s.opt.Buffer}
 	crops := make(chan string, 1)
+	var (
+		cropMu   sync.Mutex
+		lastCrop string
+	)
 	sess.onCrop = func(c string) { // keep only the latest
+		cropMu.Lock() // the mux and the latency controller both send
+		defer cropMu.Unlock()
+		lastCrop = c
 		select {
 		case <-crops:
 		default:
@@ -216,6 +229,20 @@ func (s *Server) serve(ctx context.Context, a *active, conn net.Conn) {
 	sess.onStreaming = func() {
 		url := fmt.Sprintf("http://127.0.0.1:%d%s?s=%d", s.opt.HTTPPort, LivePath, a.id)
 		title := i18n.T("屏幕镜像 - ", "Screen mirroring - ") + phone
+		// reopen restarts playback at the newest key frame (the hub replays
+		// from there), dropping whatever mpv had queued.
+		reopen := func() error {
+			if err := s.opt.Player.LoadLive(url, title); err != nil {
+				return err
+			}
+			cropMu.Lock()
+			c := lastCrop
+			cropMu.Unlock()
+			if c != "" { // the crop is file-local: apply it again
+				sess.onCrop(c)
+			}
+			return nil
+		}
 		if err := s.opt.Player.LoadLive(url, title); err != nil {
 			log.Warn(i18n.T("屏幕镜像：无法打开播放器", "screen mirroring: cannot open the player"), "err", err)
 			a.cancel()
@@ -228,6 +255,7 @@ func (s *Server) serve(ctx context.Context, a *active, conn net.Conn) {
 			sess.onCrop(c)
 		}
 		go s.watchViewer(ctx, a)
+		go s.controlLatency(ctx, &sess.clock, sess.buffer, reopen)
 	}
 	err = sess.run(ctx)
 	switch {

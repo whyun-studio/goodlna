@@ -216,14 +216,19 @@ type configDTO struct {
 	Port        int        `json:"port"`
 	Shares      []shareDTO `json:"shares"`
 	Renderer    struct {
-		Enabled    bool   `json:"enabled"`
-		Name       string `json:"name"`
-		Fullscreen bool   `json:"fullscreen"`
-		Volume     int    `json:"volume"`
-		MPV        string `json:"mpv"`
+		Enabled        bool   `json:"enabled"`
+		Name           string `json:"name"`
+		Fullscreen     bool   `json:"fullscreen"`
+		Volume         int    `json:"volume"`
+		MPV            string `json:"mpv"`
+		Mirror         bool   `json:"mirror"`
+		MirrorBufferMS int    `json:"mirrorBufferMs"`
 	} `json:"renderer"`
 	Language string `json:"language"` // "", "zh-CN" or "en"
 }
+
+// maxMirrorBufferMS is the largest screen mirroring buffer the page accepts.
+const maxMirrorBufferMS = 2000
 
 func toDTO(c config.Config) configDTO {
 	var d configDTO
@@ -234,6 +239,7 @@ func toDTO(c config.Config) configDTO {
 	}
 	d.Renderer.Enabled, d.Renderer.Name = c.Renderer.Enabled, c.Renderer.Name
 	d.Renderer.Fullscreen, d.Renderer.Volume, d.Renderer.MPV = c.Renderer.Fullscreen, c.Renderer.Volume, c.Renderer.MPV
+	d.Renderer.Mirror, d.Renderer.MirrorBufferMS = c.Renderer.Mirror, c.Renderer.MirrorBufferMS
 	d.Language = c.Language
 	if d.Language == "auto" {
 		d.Language = ""
@@ -277,6 +283,8 @@ func (d configDTO) apply(c *config.Config) error {
 	c.Renderer.Enabled, c.Renderer.Name = d.Renderer.Enabled, rname
 	c.Renderer.Fullscreen, c.Renderer.Volume = d.Renderer.Fullscreen, max(0, min(d.Renderer.Volume, 100))
 	c.Renderer.MPV = strings.TrimSpace(d.Renderer.MPV)
+	c.Renderer.Mirror = d.Renderer.Mirror
+	c.Renderer.MirrorBufferMS = max(0, min(d.Renderer.MirrorBufferMS, maxMirrorBufferMS))
 	c.Language = lang
 	return nil
 }

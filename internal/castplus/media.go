@@ -21,6 +21,7 @@ const (
 type rtpPacket struct {
 	payload []byte
 	ext     []byte // HiSight video extension payload, if any
+	flag    byte   // HiSight audio extension flag (bit 0: silence), if any
 	typ     int
 	seq     uint16
 	marker  bool
@@ -32,6 +33,7 @@ func parseRTP(b []byte) (rtpPacket, error) {
 	}
 	typ := int(b[1] & 0x7f)
 	var ext []byte
+	var flag byte
 	off := 12 + int(b[0]&0x0f)*4
 	if (typ != 96 && typ != 97 && typ != 98) || off >= len(b) {
 		return rtpPacket{}, fmt.Errorf("unsupported RTP type %d", typ)
@@ -48,13 +50,14 @@ func parseRTP(b []byte) (rtpPacket, error) {
 			}
 			off += 4 + n
 		} else {
+			flag = b[off]
 			off++
 		}
 	}
 	if off >= len(b) {
 		return rtpPacket{}, errors.New("empty RTP payload")
 	}
-	return rtpPacket{payload: b[off:], ext: ext, typ: typ, seq: binary.BigEndian.Uint16(b[2:]), marker: b[1]&0x80 != 0}, nil
+	return rtpPacket{payload: b[off:], ext: ext, flag: flag, typ: typ, seq: binary.BigEndian.Uint16(b[2:]), marker: b[1]&0x80 != 0}, nil
 }
 
 // unit is one decrypted access unit.
@@ -64,6 +67,7 @@ type unit struct {
 	data  []byte
 	key   bool        // H.264 IDR
 	disp  displayInfo // video only: from the extension of the first packet
+	quiet bool        // audio only: the phone flagged this frame as silence
 }
 
 func readPTS(b []byte) uint64 {
@@ -89,6 +93,7 @@ type assembler struct {
 	pake    *pake
 	pes     []byte
 	disp    displayInfo
+	quiet   bool
 	lastSeq uint16
 	started bool
 }
@@ -109,6 +114,7 @@ func (a *assembler) push(pkt rtpPacket) (*unit, error) {
 		a.pes = a.pes[:0]
 		a.started = true
 		a.disp, _ = parseDisplayExt(pkt.ext)
+		a.quiet = pkt.flag&1 != 0
 	} else if !a.started || len(a.pes) == 0 || (pkt.seq != a.lastSeq+1 && !(a.lastSeq == 64999 && pkt.seq == 0)) {
 		// Lost the start of this PES (or a packet in it): wait for the next one.
 		a.pes = a.pes[:0]
@@ -153,7 +159,7 @@ func (a *assembler) finish() (*unit, error) {
 	if err != nil {
 		return nil, err
 	}
-	u := &unit{video: a.video, pts: readPTS(pes[9:14]), data: plain, disp: a.disp}
+	u := &unit{video: a.video, pts: readPTS(pes[9:14]), data: plain, disp: a.disp, quiet: a.quiet}
 	if a.video {
 		u.key = h264Types(plain)&(1<<5) != 0
 	}
