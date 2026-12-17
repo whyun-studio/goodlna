@@ -36,3 +36,6 @@ name = "书房电脑"
 fullscreen = true      # 投过来时全屏播放
 volume = 80            # 初始音量 0-100
 # mpv_args = ["--ontop"]  # 额外的 mpv 参数
+# 实验性：接收华为/荣耀手机的屏幕镜像（手机上的“无线投屏”）。需要先开启上面的投屏接收。
+# mirror = true
+# mirror_buffer_ms = 400   # 镜像缓冲（毫秒，0-2000）：越大越不容易因 Wi-Fi 抖动卡顿，延迟也越大

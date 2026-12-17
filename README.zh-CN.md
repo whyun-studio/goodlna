@@ -44,7 +44,8 @@
 |---|---|---|
 | 视频 App 里的"投屏 / TV"按钮（B 站、腾讯视频、爱奇艺等） | DLNA 推送 | goodlna 投屏接收 |
 | 相册、文件管理器里的视频点"投屏" | 多数是 DLNA 推送 | goodlna 投屏接收 |
-| 整个屏幕镜像（"无线投屏 / 多屏互动"） | Miracast | Windows 自带"投影到此电脑"，或 scrcpy（见下文） |
+| 华为/荣耀手机的"无线投屏"（整个屏幕镜像） | 华为 Cast+ | goodlna 屏幕镜像（实验性，见下文） |
+| 其他手机的整个屏幕镜像（"无线投屏 / 多屏互动"） | Miracast | Windows 自带"投影到此电脑"，或 scrcpy（见下文） |
 
 ### 开启投屏接收
 
@@ -61,6 +62,17 @@
 - iPhone 用的是 AirPlay，goodlna 不支持。
 
 ### 屏幕镜像
+
+**华为/荣耀手机（实验性）**：goodlna 可以直接接收华为 Cast+ 的屏幕镜像，画面和声音都用 mpv 播放。
+
+1. 开启投屏接收后，在设置页"投屏接收"里打开"接收华为/荣耀手机的屏幕镜像（实验性）"。配置文件里是 `[renderer] mirror = true`。
+2. 在手机上下拉控制中心，点"无线投屏"，选设置的名字。
+3. 连接时电脑上会弹出一个配对码，在手机上输入即可。
+4. 手机切到横屏或"电脑模式"时，画面会跟着变成横屏。关掉 mpv 窗口或在手机上断开都会结束镜像。
+
+"屏幕镜像缓冲"（默认 400 毫秒，可调 0–2000）用来吸收 Wi-Fi 的偶发抖动：调大更流畅，延迟也更大；网络很好时可以调小。会用到 UDP 5684、TCP 62110 和若干 UDP 媒体端口，防火墙询问时请选"允许"。
+
+其他手机可以用：
 
 - **Windows "投影到此电脑"**：设置 → 系统 → 可选功能，添加"无线显示器"；然后在 设置 → 系统 → 投影到此电脑 里开启。需要电脑有支持 Miracast 的 Wi-Fi 网卡。
 - **scrcpy**（开源）：通过 USB 或无线调试镜像安卓屏幕，延迟很低，Android 11 以上还能传声音。需要在手机上开启 USB 调试/无线调试。
@@ -146,6 +158,11 @@ goodlna-cli.exe discover -all-ifaces         # 连被判定为虚拟网卡的也
 - GENA LastChange 事件：播放、暂停、播放结束、出错、关窗口、在 mpv 窗口里暂停或调音量，手机都会收到
 - mpv 按需启动，空闲时不显示窗口；窗口被关掉后下次投屏自动重启；通过命名管道 JSON IPC 控制
 
+**华为 Cast+ 屏幕镜像（实验性）**
+- 局域网发现（CoAP，UDP 5684）、配对码配对、RTSP 会话、AES 加密的 RTP 音视频
+- 画面跟随手机横竖屏，电脑模式为横屏 1920x1080
+- 接收缓冲吸收 Wi-Fi 抖动，手机暂停发声音时补静音，声画同步；积压时自动追赶延迟
+
 **托盘与设置页**
 - 托盘图标和菜单；浏览器设置页（无 WebView），改完立即在进程内重启服务
 - 原生文件夹选择窗口；开机启动（注册表 Run 项，商店版交给系统"启动应用"管理）；单实例
@@ -189,6 +206,7 @@ internal/dms           媒体服务器：设备描述、ContentDirectory、DIDL-
 internal/media         目录树、对象 ID、MIME 和 DLNA 参数
 internal/dmr           投屏接收：AVTransport、RenderingControl、LastChange
 internal/player        mpv 进程管理和 JSON IPC
+internal/castplus      华为 Cast+ 屏幕镜像接收（发现、配对、RTSP/RTP、转成 MPEG-TS 交给 mpv）
 internal/control       控制端：发现接收端、调用 AVTransport
 cmd/genicons           图标生成
 scripts/               编译、MSIX 打包脚本（CI 也用）

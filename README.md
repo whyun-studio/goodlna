@@ -44,7 +44,8 @@ If mpv cannot be found, the tray app only turns the cast receiver off and says s
 |---|---|---|
 | The "Cast / TV" button in a video app | DLNA push | GooDLNA cast receiver |
 | "Cast" on a video in the gallery or file manager | usually DLNA push | GooDLNA cast receiver |
-| "Screen cast / mirroring" in quick settings | Miracast | Windows "Projecting to this PC", or scrcpy (mirrors the whole screen) |
+| "Wireless Projection" on a Huawei/Honor phone (mirrors the whole screen) | Huawei Cast+ | GooDLNA screen mirroring (experimental, see below) |
+| "Screen cast / mirroring" on other phones | Miracast | Windows "Projecting to this PC", or scrcpy (mirrors the whole screen) |
 
 ### Using the cast receiver
 
@@ -61,6 +62,17 @@ Known limits:
 - iPhones use AirPlay, which GooDLNA does not support.
 
 ### Screen mirroring
+
+**Huawei/Honor phones (experimental)**: GooDLNA can receive Huawei Cast+ screen mirroring directly; picture and sound play in mpv.
+
+1. With the cast receiver on, turn on "Receive screen mirroring from Huawei/Honor phones (experimental)" in the cast receiver section of the settings page (config file: `[renderer] mirror = true`).
+2. On the phone, open the control center, tap "Wireless Projection" and pick the name you set.
+3. The PC shows a PIN; enter it on the phone.
+4. When the phone turns landscape or switches to computer mode, the picture follows. Closing the mpv window or disconnecting on the phone ends the mirroring.
+
+"Screen mirroring buffer" (400 ms by default, 0–2000) absorbs occasional Wi-Fi hiccups: more is smoother but adds delay; lower it on a good network. Mirroring uses UDP 5684, TCP 62110 and a few UDP media ports, so allow GooDLNA when the firewall asks.
+
+For other phones:
 
 - **Windows "Projecting to this PC"**: Settings → System → Optional features, add "Wireless Display", then enable it under Settings → System → Projecting to this PC. Needs a Wi-Fi adapter that supports Miracast.
 - **scrcpy**: open source; mirrors an Android screen over USB or wireless debugging with very low latency (and audio on Android 11+). Needs USB or wireless debugging enabled on the phone.

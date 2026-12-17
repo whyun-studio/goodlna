@@ -33,7 +33,7 @@ import (
 )
 
 // version is overridden at release time: -ldflags "-X main.version=X.Y.Z".
-var version = "0.1.0"
+var version = "0.2.0"
 
 // guiBuild is set with -ldflags "-X main.guiBuild=true" for the tray build.
 var guiBuild = "false"
