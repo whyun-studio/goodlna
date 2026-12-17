@@ -157,6 +157,7 @@ goodlna-cli.exe discover -all-ifaces         # 连被判定为虚拟网卡的也
 - ConnectionManager：宽泛的 Sink 列表（含 HLS），以 `http-get:*:*:*` 兜底
 - GENA LastChange 事件：播放、暂停、播放结束、出错、关窗口、在 mpv 窗口里暂停或调音量，手机都会收到
 - mpv 按需启动，空闲时不显示窗口；窗口被关掉后下次投屏自动重启；通过命名管道 JSON IPC 控制
+- HLS 播放列表用 `#EXT-X-DISCONTINUITY` 拼接多段（如优酷在正片前插入广告、片头）时，按接缝切开，用 mpv 的 EDL 接成一条时间轴播放；否则 mpv 在接缝处会把声音和画面错开十几秒
 
 **华为 Cast+ 屏幕镜像（实验性）**
 - 局域网发现（CoAP，UDP 5684）、配对码配对、RTSP 会话、AES 加密的 RTP 音视频
@@ -206,6 +207,7 @@ internal/dms           媒体服务器：设备描述、ContentDirectory、DIDL-
 internal/media         目录树、对象 ID、MIME 和 DLNA 参数
 internal/dmr           投屏接收：AVTransport、RenderingControl、LastChange
 internal/player        mpv 进程管理和 JSON IPC
+internal/hls           把带接缝的 HLS 播放列表切段，交给 mpv 用 EDL 播放
 internal/castplus      华为 Cast+ 屏幕镜像接收（发现、配对、RTSP/RTP、转成 MPEG-TS 交给 mpv）
 internal/control       控制端：发现接收端、调用 AVTransport
 cmd/genicons           图标生成

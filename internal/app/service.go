@@ -17,6 +17,7 @@ import (
 	"github.com/whyun-studio/goodlna/internal/config"
 	"github.com/whyun-studio/goodlna/internal/dmr"
 	"github.com/whyun-studio/goodlna/internal/dms"
+	"github.com/whyun-studio/goodlna/internal/hls"
 	"github.com/whyun-studio/goodlna/internal/i18n"
 	"github.com/whyun-studio/goodlna/internal/media"
 	"github.com/whyun-studio/goodlna/internal/netif"
@@ -244,7 +245,9 @@ func (s *Service) startLocked(cfg config.Config) error {
 		go func() { mpv.Run(run.mpvStop); close(run.mpvDone) }()
 
 		rdev := &dmr.Device{UUID: st.RendererUUID, FriendlyName: cfg.Renderer.Name, Version: s.opt.Version}
-		run.renderer = dmr.New(rdev, mpv, log)
+		splitter := hls.New(fmt.Sprintf("http://127.0.0.1:%d", cfg.Port), log)
+		splitter.Register(mux)
+		run.renderer = dmr.New(rdev, hlsPlayer{mpv, splitter}, log)
 		run.renderer.Register(mux)
 		devices = append(devices, ssdp.Device{UUID: st.RendererUUID, DeviceType: dmr.DeviceType, ServiceTypes: dmr.ServiceTypes, DescPath: dmr.DescPath})
 		status.Renderer = &DeviceInfo{Name: cfg.Renderer.Name, UUID: st.RendererUUID, MPV: path}
@@ -366,4 +369,15 @@ func (s *Service) selfCheck(ctx context.Context, run *instance, ifaces []netif.I
 func FirewallHint(port int) string {
 	return fmt.Sprintf("netsh advfirewall firewall add rule name=\"goodlna HTTP\" dir=in action=allow protocol=TCP localport=%d\n", port) +
 		"netsh advfirewall firewall add rule name=\"goodlna SSDP\" dir=in action=allow protocol=UDP localport=1900"
+}
+
+// hlsPlayer is mpv with HLS playlists that splice clips together (adverts,
+// an intro, then the episode) played clip by clip: see package hls.
+type hlsPlayer struct {
+	*player.MPV
+	hls *hls.Splitter
+}
+
+func (p hlsPlayer) Load(url, title string, start float64) error {
+	return p.MPV.Load(p.hls.Rewrite(context.Background(), url), title, start)
 }
